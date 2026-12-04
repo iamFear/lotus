@@ -50,6 +50,13 @@ Véase [[Arquitectura de la demo]] para el flujo vigente y [[Suscripciones con M
 | Escaneo de secretos (patrones en árbol e historial git) | Sin coincidencias antes y después. `.env.local` no está versionado. `gitleaks` no está instalado: es un buen candidato para CI. |
 | `tsc`, `eslint`, `next build` | Pasan. Se eliminaron los 2 errores `set-state-in-effect` del dashboard. |
 
+### CAPTCHA (4 dic, tarde)
+- Daniel activó el CAPTCHA en Supabase (Auth > Attack Protection). Comprobado contra la API real: sin token, `signInWithPassword` responde `captcha_failed`; con un token de prueba falso también lo rechaza, o sea que Supabase sí lo valida en el servidor.
+- Consecuencia: sin widget en el formulario nadie puede registrarse ni entrar (la cuenta demo es local y no se afecta). Por eso el formulario de login y el de registro llevan el widget de Cloudflare Turnstile (`src/components/TurnstileField.tsx`): escribe el token en un campo oculto `captchaToken`, la Server Action lo pasa como `options.captchaToken` y, si Supabase responde `captcha_failed`, muestra un mensaje genérico. El token es de un solo uso: el widget se reinicia tras cada respuesta del servidor.
+- Variable: `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (llave pública del sitio; el secreto vive solo en Supabase). Sin ella no se dibuja el widget (útil en local con el CAPTCHA apagado).
+- En Cloudflare, el widget debe permitir los hostnames `localhost` y `lotus-demo-col.vercel.app`.
+- Cuando se agregue una CSP estricta (antes de Wompi) habrá que permitir `https://challenges.cloudflare.com` en `script-src` y `frame-src`.
+
 ### Revisión de código (4 dic, revisor Opus)
 
 Corregido: redirección abierta en `/auth/callback` (`next` con tabulador o `/a/..//evil.com`; ahora se valida el origen y se rechazan controles), login CSRF por `token_hash` (el callback solo acepta PKCE `?code=`), URL del enlace de confirmación solo desde `NEXT_PUBLIC_SITE_URL` en producción, nombres con símbolos o dígitos rechazados también por la base, `profiles.email` sincronizado con Auth por trigger, el logout limpia una sesión demo olvidada y el aviso «Modo simulado» solo sale en la demo, y el proxy conserva las cabeceras de no-cache al redirigir. Verificado en la base con un bloque de pruebas que se deshace al terminar.

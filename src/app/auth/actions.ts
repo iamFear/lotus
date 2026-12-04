@@ -25,6 +25,13 @@ async function siteOrigin(): Promise<string | null> {
   return h.get("origin") ?? "http://localhost:3000";
 }
 
+// Token de Cloudflare Turnstile (un solo uso). Supabase lo valida con el secreto configurado en Auth.
+function captchaTokenOf(form: FormData): string | undefined {
+  const t = String(form.get("captchaToken") ?? "").slice(0, 2048);
+  return t || undefined;
+}
+const CAPTCHA_ERROR = "No pudimos verificar que eres una persona. Espera un momento y vuelve a intentarlo.";
+
 const REGISTER_FIELDS = ["firstName", "lastName", "email", "phone", "businessName"] as const;
 function echo(form: FormData) {
   return Object.fromEntries(REGISTER_FIELDS.map((k) => [k, String(form.get(k) ?? "").slice(0, 254)]));
@@ -46,12 +53,14 @@ export async function signUpAction(_prev: AuthState, form: FormData): Promise<Au
     email,
     password,
     options: {
+      captchaToken: captchaTokenOf(form),
       emailRedirectTo: `${origin}/auth/callback`,
       data: { first_name: firstName, last_name: lastName, phone, business_name: businessName },
     },
   });
 
   if (error) {
+    if (error.code === "captcha_failed") return { values, error: CAPTCHA_ERROR };
     if (error.code === "weak_password") return { values, fieldErrors: { password: "Esa contraseña es demasiado débil." } };
     if (error.status === 429 || error.code === "over_email_send_rate_limit")
       return { values, error: "Demasiados intentos. Espera unos minutos e inténtalo de nuevo." };
@@ -74,8 +83,13 @@ export async function signInAction(_prev: AuthState, form: FormData): Promise<Au
   const supabase = await getSupabaseServer();
   if (!supabase) return { values, error: NOT_CONFIGURED };
 
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { error } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+    options: { captchaToken: captchaTokenOf(form) },
+  });
   if (error) {
+    if (error.code === "captcha_failed") return { values, error: CAPTCHA_ERROR };
     if (error.code === "email_not_confirmed")
       return { values, error: "Confirma tu correo para entrar. Te enviamos un enlace al registrarte." };
     if (error.status === 429) return { values, error: "Demasiados intentos. Espera unos minutos." };
