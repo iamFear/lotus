@@ -1,12 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { signUpAction, type AuthState } from "@/app/auth/actions";
 import { AuthField } from "@/components/AuthField";
+import { CAPTCHA_ENABLED, CaptchaField } from "@/components/CaptchaField";
 
 export default function RegisterForm({ initialEmail }: { initialEmail: string }) {
   const [state, action, pending] = useActionState<AuthState, FormData>(signUpAction, {});
+  const [captchaOk, setCaptchaOk] = useState(!CAPTCHA_ENABLED);
   const fe = state.fieldErrors ?? {};
   const v = state.values ?? {};
 
@@ -47,9 +49,11 @@ export default function RegisterForm({ initialEmail }: { initialEmail: string })
           <AuthField label="Contraseña" name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={72} hint="Mínimo 8 caracteres, con letras y números." error={fe.password} />
         </div>
 
+        <CaptchaField resetSignal={state} onSolved={setCaptchaOk} />
+
         {state.error && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{state.error}</p>}
 
-        <button disabled={pending} className="mt-5 w-full rounded-xl bg-[#7C3AED] py-3 text-sm font-bold text-white hover:bg-[#6D28D9] disabled:opacity-60">
+        <button disabled={pending || !captchaOk} className="mt-5 w-full rounded-xl bg-[#7C3AED] py-3 text-sm font-bold text-white hover:bg-[#6D28D9] disabled:opacity-60">
           {pending ? "Creando…" : "Crear cuenta"}
         </button>
         <p className="mt-3 text-center text-xs text-slate-600">Tu cuenta empieza vacía: sin movimientos hasta que conectes tus cobros.</p>

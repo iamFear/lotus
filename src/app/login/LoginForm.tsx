@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signInAction, type AuthState } from "@/app/auth/actions";
 import { AuthField } from "@/components/AuthField";
+import { CAPTCHA_ENABLED, CaptchaField } from "@/components/CaptchaField";
 import { loginLocal, registerLocal } from "@/lib/demo";
 
 const DEMO_EMAIL = "demo@lotus.co";
@@ -14,6 +15,7 @@ export default function LoginForm({ confirmError }: { confirmError: boolean }) {
   const router = useRouter();
   const [state, action, pending] = useActionState<AuthState, FormData>(signInAction, {});
   const [demoError, setDemoError] = useState("");
+  const [captchaOk, setCaptchaOk] = useState(!CAPTCHA_ENABLED);
 
   // La cuenta demo es local y solo se activa al pedirla explícitamente.
   function openDemo() {
@@ -62,12 +64,14 @@ export default function LoginForm({ confirmError }: { confirmError: boolean }) {
               <AuthField label="Contraseña" name="password" type="password" autoComplete="current-password" required placeholder="••••••••" />
             </div>
 
+            <CaptchaField resetSignal={state} onSolved={setCaptchaOk} />
+
             {error && (
               <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-red-100">{error}</p>
             )}
 
             <button
-              disabled={pending}
+              disabled={pending || !captchaOk}
               className="mt-6 w-full rounded-xl bg-[#7C3AED] py-3 text-sm font-bold text-white hover:bg-[#6D28D9] disabled:opacity-60"
             >
               {pending ? "Verificando…" : "Entrar al dashboard"}

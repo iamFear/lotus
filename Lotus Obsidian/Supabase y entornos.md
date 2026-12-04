@@ -50,6 +50,15 @@ Véase [[Arquitectura de la demo]] para el flujo vigente y [[Suscripciones con M
 | Escaneo de secretos (patrones en árbol e historial git) | Sin coincidencias antes y después. `.env.local` no está versionado. `gitleaks` no está instalado: es un buen candidato para CI. |
 | `tsc`, `eslint`, `next build` | Pasan. Se eliminaron los 2 errores `set-state-in-effect` del dashboard. |
 
+### CAPTCHA (4 dic, tarde)
+- Daniel activó **hCaptcha** en Supabase (Auth > Attack Protection). Comprobado contra la API real: sin token, `signInWithPassword` responde `captcha_failed`; con un token falso también lo rechaza, o sea que Supabase sí lo valida en el servidor.
+- Consecuencia: sin widget en el formulario nadie puede registrarse ni entrar (la cuenta demo es local y no se afecta). Por eso el login y el registro llevan el widget de hCaptcha (`src/components/CaptchaField.tsx`): escribe el token en un campo oculto `captchaToken`, la Server Action lo pasa como `options.captchaToken` y, si Supabase responde `captcha_failed`, muestra un mensaje genérico. El token es de un solo uso: el widget se reinicia tras cada respuesta del servidor.
+- Variable: `NEXT_PUBLIC_HCAPTCHA_SITE_KEY` (llave pública del sitio; el secreto vive solo en Supabase). Sin ella no se dibuja el widget (útil en local con el CAPTCHA apagado).
+- En hCaptcha el sitio permite solo `lotus-demo-col.vercel.app`: el panel no deja agregar `localhost`. Consecuencia: en local con este proyecto de Supabase no se puede iniciar sesión real (Auth exige el token y la llave real no funciona en localhost). Para desarrollo local, usar la cuenta demo o probar el login real en el dominio desplegado; la llave real está solo en Vercel (`NEXT_PUBLIC_HCAPTCHA_SITE_KEY`), no en `.env.local`. Con la llave de prueba de hCaptcha (`10000000-ffff-ffff-ffff-000000000001`) el widget se dibuja en local, pero Supabase rechaza esos tokens.
+- La llave del sitio es `0954f93a-…` (pública); el secreto está solo en Supabase.
+- Cuando se agregue una CSP estricta (antes de Wompi) habrá que permitir `https://js.hcaptcha.com` y `https://*.hcaptcha.com` en `script-src`, `frame-src`, `style-src` y `connect-src`.
+- Nota: primero se implementó Turnstile por suposición mía; Daniel había configurado hCaptcha y se cambió.
+
 ### Revisión de código (4 dic, revisor Opus)
 
 Corregido: redirección abierta en `/auth/callback` (`next` con tabulador o `/a/..//evil.com`; ahora se valida el origen y se rechazan controles), login CSRF por `token_hash` (el callback solo acepta PKCE `?code=`), URL del enlace de confirmación solo desde `NEXT_PUBLIC_SITE_URL` en producción, nombres con símbolos o dígitos rechazados también por la base, `profiles.email` sincronizado con Auth por trigger, el logout limpia una sesión demo olvidada y el aviso «Modo simulado» solo sale en la demo, y el proxy conserva las cabeceras de no-cache al redirigir. Verificado en la base con un bloque de pruebas que se deshace al terminar.
@@ -68,7 +77,7 @@ Corregido: redirección abierta en `/auth/callback` (`next` con tabulador o `/a/
 ## Despliegue en Vercel (4 dic 2026)
 
 - **Proyecto:** `lotus` en el equipo ASTODEV, conectado a `iamFear/lotus`. Cada push despliega. La rama `claude/project-thread-2apzhu` tiene su propia URL de vista previa; la producción es `main` (aún sin estos cambios hasta que se fusione el PR).
-- **URL:** https://lotus-astodev.vercel.app. Está protegida con Vercel Authentication (hay que iniciar sesión en Vercel para verla), lo que sirve como candado mientras sea beta.
+- **URL:** https://lotus-demo-col.vercel.app. Está protegida con Vercel Authentication (hay que iniciar sesión en Vercel para verla), lo que sirve como candado mientras sea beta.
 - **Variables de entorno** (en Vercel, no en el repo): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` y `NEXT_PUBLIC_SITE_URL`. Todas son públicas por diseño (URL y llave publicable). No hay ninguna llave secreta en Vercel.
-- **Para que el registro por correo funcione en esa URL:** en Supabase > Authentication > URL Configuration, poner como *Site URL* `https://lotus-astodev.vercel.app` y agregar `https://lotus-astodev.vercel.app/auth/callback` (y `http://localhost:3000/auth/callback` para local) en *Redirect URLs*. Sin eso Supabase rechaza el enlace de confirmación.
+- **Para que el registro por correo funcione en esa URL:** en Supabase > Authentication > URL Configuration, poner como *Site URL* `https://lotus-demo-col.vercel.app` y agregar `https://lotus-demo-col.vercel.app/auth/callback` (y `http://localhost:3000/auth/callback` para local) en *Redirect URLs*. Sin eso Supabase rechaza el enlace de confirmación.
 - **Cuenta de testing:** `testing@lotus-test.invalid` (3.000 movimientos). La contraseña está solo en `.env.local` del Mac de Daniel. Para validar sin registrarse, iniciar sesión con ella. Para quitarla: `delete from auth.users where email = 'testing@lotus-test.invalid';`
