@@ -64,3 +64,11 @@ Corregido: redirección abierta en `/auth/callback` (`next` con tabulador o `/a/
 - Configurar un SMTP propio: el correo integrado de Supabase está muy limitado y no es para producción.
 - Antes de datos reales: valorar plan Pro, copias de seguridad, protección contra contraseñas filtradas (Pro), CAPTCHA y límites de intentos en Auth, y una CSP estricta (hoy hay cabeceras básicas).
 - Los nombres, celulares y correos son datos personales: revisar la política de tratamiento de datos (Ley 1581 de 2012) antes de abrir el registro al público.
+
+## Despliegue en Vercel (4 dic 2026)
+
+- **Proyecto:** `lotus` en el equipo ASTODEV, conectado a `iamFear/lotus`. Cada push despliega. La rama `claude/project-thread-2apzhu` tiene su propia URL de vista previa; la producción es `main` (aún sin estos cambios hasta que se fusione el PR).
+- **URL:** https://lotus-astodev.vercel.app. Está protegida con Vercel Authentication (hay que iniciar sesión en Vercel para verla), lo que sirve como candado mientras sea beta.
+- **Variables de entorno** (en Vercel, no en el repo): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` y `NEXT_PUBLIC_SITE_URL`. Todas son públicas por diseño (URL y llave publicable). No hay ninguna llave secreta en Vercel.
+- **Para que el registro por correo funcione en esa URL:** en Supabase > Authentication > URL Configuration, poner como *Site URL* `https://lotus-astodev.vercel.app` y agregar `https://lotus-astodev.vercel.app/auth/callback` (y `http://localhost:3000/auth/callback` para local) en *Redirect URLs*. Sin eso Supabase rechaza el enlace de confirmación.
+- **Cuenta de testing:** `testing@lotus-test.invalid` (3.000 movimientos). La contraseña está solo en `.env.local` del Mac de Daniel. Para validar sin registrarse, iniciar sesión con ella. Para quitarla: `delete from auth.users where email = 'testing@lotus-test.invalid';`
