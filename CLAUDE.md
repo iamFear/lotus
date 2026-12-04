@@ -17,8 +17,8 @@ Idioma del producto y de la documentación: **español (es-CO)**. Montos en COP 
 
 | Etapa | Estado |
 |---|---|
-| A · MVP simulado (todo en `localStorage`, datos ficticios) | Implementado con defectos — **Sprint 4 (estabilización) es el siguiente** |
-| B1 · Beta con Supabase Auth + Postgres + RLS | Planificado (Sprint 5). Cliente y `supabase/schema.sql` existen pero las rutas aún usan `demo.ts` |
+| A · MVP simulado (todo en `localStorage`, datos ficticios) | Implementado; defectos de Sprint 4 corregidos en la rama de Supabase |
+| B1 · Beta con Supabase Auth + Postgres + RLS | En curso: proyecto `lotus` creado, registro/login (nombre, apellido, correo, celular) y dashboard leyendo de Postgres, probado con cuenta de testing. Demo local aparte (botón explícito) |
 | B2 · Suscripciones y cobro COP con **Wompi sandbox** (fuente de pago por cliente, cobro mensual propio, webhook `POST /api/webhooks/wompi`) | Planificado. Sin código aún. Diseño de tarjetas: `Lotus Obsidian/Guardado de tarjetas con Wompi.md`. El diseño con Mercado Pago (`docs/superpowers/specs/2026-11-27-…`) quedó histórico |
 | C · Operación comercial con dinero real | Visión futura; requiere aprobación separada |
 
@@ -65,14 +65,11 @@ npm run build
 - **Las cuentas nuevas empiezan vacías**: sin transacciones ni datos sintéticos. Solo la cuenta demo (`demo@lotus.co`) conserva el seed determinista. Esto resuelve la pregunta abierta sobre el dataset sintético para cuentas de Supabase.
 - **`Lotus Obsidian/`** es la bóveda de notas del proyecto y se mantiene al día junto con `docs/`.
 
-## Defectos conocidos (objetivo de Sprint 4)
+## Defectos conocidos
 
-- El gráfico de área no cuadra con el KPI de Ingresos (recibe todas las transacciones; los buckets de Mes omiten fechas). Debe sumar solo recibidas aprobadas — ver A-06.
-- Las barras ocultan el Neto negativo.
-- `npm run lint` falla con 2 errores `react-hooks/set-state-in-effect` en `src/app/dashboard/page.tsx`.
-- El aprovisionamiento de la cuenta demo se dispara en cualquier intento de login y depende de un import asíncrono + espera fija.
-- El logout queda oculto en móvil junto con el sidebar; faltan nombres accesibles en varios controles.
 - Landing/login anuncian como disponibles funciones futuras (links/QR, API, DIAN…).
+- Faltan nombres accesibles en algunos controles del dashboard (hecho en búsqueda, rangos y salir).
+- (Corregidos el 4 dic en la rama de Supabase: área vs KPI, neto negativo, logout en móvil, lint, activación indebida de la cuenta demo.)
 
 ## Reglas de trabajo
 
