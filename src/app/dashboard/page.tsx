@@ -7,13 +7,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
-  BarChart, Bar, PieChart, Pie, Cell,
+  BarChart, Bar, PieChart, Pie, Cell, ReferenceLine,
 } from "recharts";
 import {
-  DemoUser, Transaction, RangeKey,
+  Transaction, RangeKey,
   getSessionUser, logoutLocal, loadTransactions,
-  filterByRange, summarize, groupForChart, byMethod,
 } from "@/lib/demo";
+import { filterByRange, summarize, groupForChart, byMethod } from "@/lib/metrics";
+import { loadRemoteTransactions } from "@/lib/transactions";
+import { getSupabaseBrowser } from "@/lib/supabaseClient";
+import { signOutAction } from "@/app/auth/actions";
 import { cop, num, pct, shortDate } from "@/lib/format";
 
 const RANGES: { key: RangeKey; label: string }[] = [
@@ -23,29 +26,81 @@ const RANGES: { key: RangeKey; label: string }[] = [
   { key: "anio", label: "Año" },
 ];
 
+interface SessionInfo {
+  name: string;
+  business: string;
+  email: string;
+  /** true = cuenta demo local con datos ficticios; false = cuenta real de Supabase (empieza vacía). */
+  demo: boolean;
+}
+
 const COLORS = ["#7C3AED", "#A78BFA", "#4C1D95", "#FFB020", "#38BDF8"];
 
 export default function DashboardPage() {
   const router = useRouter();
-  const [user, setUser] = useState<DemoUser | null>(null);
+  const [user, setUser] = useState<SessionInfo | null>(null);
   const [txs, setTxs] = useState<Transaction[]>([]);
   const [range, setRange] = useState<RangeKey>("mes");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  const [loadError, setLoadError] = useState("");
+  const [loading, setLoading] = useState(true);
+  // Un único corte `ahora` por cálculo: KPIs, gráficos y tabla usan el mismo (A-06).
+  const [now, setNow] = useState(() => new Date());
   const perPage = 12;
 
   useEffect(() => {
-    const u = getSessionUser();
-    if (!u) { router.push("/login"); return; }
-    setUser(u);
-    setTxs(loadTransactions(u.id));
+    let cancelled = false;
+    (async () => {
+      // 1) Sesión real de Supabase (se valida contra el servidor de Auth, no solo la cookie).
+      const sb = getSupabaseBrowser();
+      if (sb) {
+        const { data } = await sb.auth.getUser();
+        if (cancelled) return;
+        if (data.user) {
+          const { data: p } = await sb
+            .from("profiles")
+            .select("first_name, business_name, email")
+            .eq("id", data.user.id)
+            .maybeSingle();
+          if (cancelled) return;
+          setUser({
+            name: p?.first_name ?? "",
+            business: p?.business_name || "Mi negocio",
+            email: p?.email ?? data.user.email ?? "",
+            demo: false,
+          });
+          const res = await loadRemoteTransactions(sb, data.user.id);
+          if (cancelled) return;
+          setTxs(res.txs); // cuentas nuevas: vacías (sin datos sintéticos)
+          setLoadError(res.error ?? "");
+          setNow(new Date());
+          setLoading(false);
+          return;
+        }
+      }
+      // 2) Cuenta demo local, solo si se pidió explícitamente desde el login.
+      const u = getSessionUser();
+      if (!u) { router.push("/login"); return; }
+      setUser({ name: u.name, business: u.business, email: u.email, demo: true });
+      setTxs(loadTransactions(u.id));
+      setLoading(false);
+    })();
+    return () => { cancelled = true; };
   }, [router]);
 
-  useEffect(() => { setPage(1); }, [range, q]);
+  async function logout() {
+    logoutLocal(); // limpia también una sesión demo olvidada en este navegador
+    if (user?.demo) { router.push("/"); return; }
+    await signOutAction();
+  }
 
-  const filtered = useMemo(() => filterByRange(txs, range), [txs, range]);
+  function changeRange(r: RangeKey) { setRange(r); setNow(new Date()); setPage(1); }
+  function changeQuery(v: string) { setQ(v); setPage(1); }
+
+  const filtered = useMemo(() => filterByRange(txs, range, now), [txs, range, now]);
   const summary = useMemo(() => summarize(filtered), [filtered]);
-  const chartData = useMemo(() => groupForChart(txs, range), [txs, range]);
+  const chartData = useMemo(() => groupForChart(filtered, range, now), [filtered, range, now]);
   const methods = useMemo(() => byMethod(filtered), [filtered]);
 
   const searched = useMemo(() => {
@@ -79,11 +134,11 @@ export default function DashboardPage() {
           ))}
         </nav>
         <div className="mt-auto rounded-xl bg-white/5 p-3 text-xs text-white/85 ring-1 ring-white/10">
-          <p className="font-bold text-white">Modo simulado</p>
-          <p className="mt-1">Valores ficticios. Sin cargos reales. Conecta Supabase para producción.</p>
+          <p className="font-bold text-white">{user.demo ? "Modo simulado" : "Beta"}</p>
+          <p className="mt-1">{user.demo ? "Valores ficticios. Sin cargos reales." : "Cuenta real. Aún sin cobros ni cargos reales."}</p>
         </div>
         <button
-          onClick={() => { logoutLocal(); router.push("/"); }}
+          onClick={logout}
           className="mt-3 rounded-xl border border-white/15 py-2 text-sm text-white/90 hover:text-white"
         >
           Cerrar sesión
@@ -91,27 +146,37 @@ export default function DashboardPage() {
       </aside>
 
       {/* Main */}
-      <div className="flex-1">
+      <div className="min-w-0 flex-1">
         <header className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-5 py-4">
           <div className="md:hidden flex items-center gap-2">
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-[#7C3AED] font-black">◈</div>
+            <div className="grid h-8 w-8 place-items-center rounded-lg bg-[#7C3AED] font-black text-white">◈</div>
             <span className="font-extrabold">Lotus</span>
+            <button
+              type="button"
+              onClick={logout}
+              aria-label="Cerrar sesión"
+              className="ml-2 rounded-lg border border-[#C9C2E8] px-3 py-1.5 text-xs font-semibold text-[#5B21B6]"
+            >
+              Salir
+            </button>
           </div>
           <div>
-            <h1 className="text-lg font-extrabold">Hola, {user.name} 👋</h1>
-            <p className="text-xs text-slate-700">{user.business} · {user.email} · últimos 12 meses simulados</p>
+            <h1 className="text-lg font-extrabold">Hola{user.name ? `, ${user.name}` : ""} 👋</h1>
+            <p className="text-xs text-slate-700">{user.business} · {user.email} · {user.demo ? "últimos 12 meses simulados" : loading ? "cargando…" : txs.length ? `${num(txs.length)} movimientos` : "cuenta nueva, sin movimientos todavía"}</p>
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 md:ml-auto md:w-auto">
             <input
-              value={q} onChange={(e) => setQ(e.target.value)}
+              value={q} onChange={(e) => changeQuery(e.target.value)}
               placeholder="Buscar cliente, método…"
-              className="w-52 rounded-xl border border-[#C9C2E8] px-3 py-2 text-sm outline-none focus:border-[#7C3AED]"
+              aria-label="Buscar en transacciones"
+              className="min-w-0 flex-1 rounded-xl border border-[#C9C2E8] px-3 py-2 text-sm outline-none focus:border-[#7C3AED] md:w-52 md:flex-none"
             />
             <div className="flex rounded-xl bg-slate-100 p-1">
               {RANGES.map((r) => (
                 <button
                   key={r.key}
-                  onClick={() => setRange(r.key)}
+                  onClick={() => changeRange(r.key)}
+                  aria-pressed={range === r.key}
                   className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${range === r.key ? "bg-[#7C3AED] text-white" : "text-slate-700"}`}
                 >
                   {r.label}
@@ -122,12 +187,16 @@ export default function DashboardPage() {
         </header>
 
         <main className="mx-auto max-w-6xl space-y-4 p-5">
+          {loading && <p role="status" className="rounded-xl bg-[#F5F3FF] p-3 text-sm text-[#5B21B6]">Cargando movimientos…</p>}
+          {loadError && (
+            <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-red-100">{loadError}</p>
+          )}
           {/* KPIs */}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ["Ingresos (aprobados)", cop(summary.inflow), "Recibidas"],
               ["Enviado / costos", cop(summary.outflow), "Nómina, proveedores"],
-              ["Neto simulado", cop(summary.net), `${num(summary.count)} transacciones`],
+              [user.demo ? "Neto simulado" : "Neto", cop(summary.net), `${num(summary.count)} transacciones`],
               ["Ticket prom. + aprobación", `${cop(summary.ticket)} · ${pct(summary.approval)}`, "Rango seleccionado"],
             ].map(([k, v, s]) => (
               <div key={k as string} className="rounded-2xl bg-white p-4 ring-1 ring-[#D9D3F0] shadow-sm">
@@ -142,7 +211,7 @@ export default function DashboardPage() {
           <div className="grid gap-4 lg:grid-cols-3">
             <div className="rounded-2xl bg-white p-4 ring-1 ring-[#D9D3F0] shadow-sm lg:col-span-2">
               <div className="flex items-center justify-between">
-                <p className="font-bold">Volumen por {range === "dia" ? "hora" : range === "anio" ? "mes" : "día"} · {cop(filtered.filter(t=>t.status==="aprobada"&&t.type==="recibida").reduce((a,t)=>a+t.amount,0))}</p>
+                <p className="font-bold">Volumen por {range === "dia" ? "hora" : range === "anio" ? "mes" : "día"} · {cop(summary.inflow)}</p>
                 <span className="rounded-full bg-[#F5F3FF] px-2 py-1 text-xs font-bold text-[#5B21B6]">COP</span>
               </div>
               <div className="mt-2 h-64">
@@ -187,15 +256,20 @@ export default function DashboardPage() {
             <div className="mt-2 h-44">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={[
-                  { name: "Recibidas", total: summary.inflow + summary.outflow === 0 ? 0 : summary.inflow },
+                  { name: "Recibidas", total: summary.inflow },
                   { name: "Enviadas", total: summary.outflow },
-                  { name: "Neto", total: Math.max(0, summary.net) },
+                  { name: "Neto", total: summary.net }, // conserva el signo
                 ]}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F7" />
                   <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 11 }} tickFormatter={(v: number) => `${Math.round(v/1000000)}M`} width={44} />
+                  <YAxis tick={{ fontSize: 11 }} tickFormatter={(v: number) => `${(v/1_000_000).toFixed(1)}M`} width={48} />
                   <Tooltip formatter={(v) => [cop(Number(v)), "Total"]} />
-                  <Bar dataKey="total" fill="#7C3AED" radius={[8, 8, 0, 0]} />
+                  <ReferenceLine y={0} stroke="#94A3B8" />
+                  <Bar dataKey="total" radius={[8, 8, 0, 0]}>
+                    {[summary.inflow, summary.outflow, summary.net].map((v, i) => (
+                      <Cell key={i} fill={i === 2 && v < 0 ? "#DC2626" : "#7C3AED"} />
+                    ))}
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -204,7 +278,7 @@ export default function DashboardPage() {
           {/* Tabla */}
           <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-[#D9D3F0] shadow-sm">
             <div className="flex items-center justify-between p-4">
-              <p className="font-bold">Transacciones · {num(searched.length)} en vista {range}</p>
+              <p className="font-bold">Transacciones · {num(searched.length)} en vista {RANGES.find((r) => r.key === range)?.label.toLowerCase()}</p>
               <p className="text-xs text-slate-600">Página {page}/{totalPages}</p>
             </div>
             <div className="nice-scroll overflow-x-auto">
@@ -240,7 +314,7 @@ export default function DashboardPage() {
                     </tr>
                   ))}
                   {pageRows.length === 0 && (
-                    <tr><td colSpan={6} className="px-4 py-10 text-center text-slate-600">Sin resultados para este filtro.</td></tr>
+                    <tr><td colSpan={6} className="px-4 py-10 text-center text-slate-600">{!user.demo && txs.length === 0 ? "Aún no tienes movimientos. Aparecerán aquí cuando recibas tu primer cobro." : "Sin resultados para este filtro."}</td></tr>
                   )}
                 </tbody>
               </table>

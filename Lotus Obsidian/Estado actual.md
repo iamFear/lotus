@@ -12,7 +12,7 @@ revisado: 2026-12-04
 |---|---|
 | Demo local | Landing, registro, login y dashboard. Sesión y movimientos en el almacenamiento del navegador, con cuenta demo y datos sintéticos por cuenta. |
 | Dashboard | Cuatro tarjetas de KPIs, área, donut, barras y tabla con búsqueda, cuatro rangos y paginación. Hay diferencias entre la serie de área y el KPI, y la barra recorta netos negativos. |
-| Supabase | Cliente de navegador, plantilla de entorno y SQL inicial. Las rutas usan la lógica local. |
+| Supabase | Proyecto `lotus` creado. Registro, login y logout con Supabase Auth (nombre, apellido, correo, celular), perfiles con RLS y movimientos de solo lectura para el cliente, en la rama `claude/project-thread-2apzhu` (sin push). Ver [[Supabase y entornos]]. Los movimientos del dashboard para cuentas reales todavía no se leen de Postgres (cuentas nuevas vacías). |
 | Cobros y suscripciones | Planes, enlace público, checkout, webhooks, saldo y panel administrativo están descritos en el borrador (con Mercado Pago, hoy descartado). El guardado de tarjetas con Wompi está diseñado en [[Guardado de tarjetas con Wompi]]. El árbol local carece de esas rutas e integraciones. |
 | Despliegue | Vercel y Supabase Cloud figuran como destino. El código vive en el repositorio privado de GitHub `iamFear/lotus` (rama `main`). Estado de entornos externos sin confirmar. |
 
@@ -35,3 +35,11 @@ revisado: 2026-12-04
 - La landing, el login y los metadatos anuncian capacidades de pago y liquidación que aún figuran como futuras.
 
 Más detalle en [[Arquitectura de la demo]], [[Métricas y QA]] y [[Hoja de ruta y decisiones]].
+
+
+## Actualización del 4 de diciembre (tarde)
+
+- **Defectos de la demo corregidos:** el área suma exactamente los Ingresos (ventana móvil única, buckets en hora de Bogotá), la barra de Neto muestra valores negativos en rojo, hay botón «Salir» en móvil y `npm run lint` queda sin errores.
+- **Dashboard con Supabase:** las cuentas reales leen sus movimientos de Postgres (paginado de 1.000 en 1.000 bajo RLS). Las cuentas nuevas empiezan vacías.
+- **Cuenta de testing:** `testing@lotus-test.invalid` con 3.000 movimientos reproducibles (`supabase/seed-test-account.sql`). La contraseña está en `.env.local` (ignorado por git), no en el repositorio. Con ella los KPIs de Día, Semana, Mes y Año coincidieron con las sumas SQL.
+- **Pruebas:** `npm test` ejecuta validación de cuentas y reglas de métricas.
