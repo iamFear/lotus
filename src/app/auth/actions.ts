@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSupabaseServer } from "@/lib/supabase/server";
-import { normalizeEmail, parseRegister, type FieldErrors } from "@/lib/auth/validation";
+import { normalizeCaptchaToken, normalizeEmail, parseRegister, type FieldErrors } from "@/lib/auth/validation";
 
 export interface AuthState {
   error?: string;
@@ -27,8 +27,7 @@ async function siteOrigin(): Promise<string | null> {
 
 // Token de hCaptcha (un solo uso). Supabase lo valida con el secreto configurado en Auth.
 function captchaTokenOf(form: FormData): string | undefined {
-  const t = String(form.get("captchaToken") ?? "").slice(0, 2048);
-  return t || undefined;
+  return normalizeCaptchaToken(form.get("captchaToken"));
 }
 const CAPTCHA_ERROR = "No pudimos verificar que eres una persona. Espera un momento y vuelve a intentarlo.";
 
