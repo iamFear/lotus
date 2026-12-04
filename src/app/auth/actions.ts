@@ -16,9 +16,11 @@ export interface AuthState {
 
 const NOT_CONFIGURED = "El inicio de sesión no está configurado en este entorno. Usa la cuenta demo.";
 
-async function siteOrigin() {
+// En producción la URL del enlace sale solo de la configuración, nunca de cabeceras del cliente.
+async function siteOrigin(): Promise<string | null> {
   const fromEnv = process.env.NEXT_PUBLIC_SITE_URL;
   if (fromEnv) return fromEnv.replace(/\/+$/, "");
+  if (process.env.NODE_ENV === "production") return null;
   const h = await headers();
   return h.get("origin") ?? "http://localhost:3000";
 }
@@ -37,11 +39,14 @@ export async function signUpAction(_prev: AuthState, form: FormData): Promise<Au
   const supabase = await getSupabaseServer();
   if (!supabase) return { values, error: NOT_CONFIGURED };
 
+  const origin = await siteOrigin();
+  if (!origin) return { values, error: "El registro no está disponible: falta configurar la URL del sitio." };
+
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
-      emailRedirectTo: `${await siteOrigin()}/auth/callback`,
+      emailRedirectTo: `${origin}/auth/callback`,
       data: { first_name: firstName, last_name: lastName, phone, business_name: businessName },
     },
   });

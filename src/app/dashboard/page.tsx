@@ -117,12 +117,13 @@ export default function DashboardPage() {
           ))}
         </nav>
         <div className="mt-auto rounded-xl bg-white/5 p-3 text-xs text-white/85 ring-1 ring-white/10">
-          <p className="font-bold text-white">Modo simulado</p>
-          <p className="mt-1">Valores ficticios. Sin cargos reales. Conecta Supabase para producción.</p>
+          <p className="font-bold text-white">{user.demo ? "Modo simulado" : "Beta"}</p>
+          <p className="mt-1">{user.demo ? "Valores ficticios. Sin cargos reales." : "Cuenta real. Aún sin cobros ni cargos reales."}</p>
         </div>
         <button
           onClick={async () => {
-            if (user.demo) { logoutLocal(); router.push("/"); return; }
+            logoutLocal(); // limpia también una sesión demo olvidada en este navegador
+            if (user.demo) { router.push("/"); return; }
             await signOutAction();
           }}
           className="mt-3 rounded-xl border border-white/15 py-2 text-sm text-white/90 hover:text-white"

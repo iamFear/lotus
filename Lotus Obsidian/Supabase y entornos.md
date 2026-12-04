@@ -50,7 +50,14 @@ Véase [[Arquitectura de la demo]] para el flujo vigente y [[Suscripciones con M
 | Escaneo de secretos (patrones en árbol e historial git) | Sin coincidencias antes y después. `.env.local` no está versionado. `gitleaks` no está instalado: es un buen candidato para CI. |
 | `tsc`, `eslint`, `next build` | Pasan. Se eliminaron los 2 errores `set-state-in-effect` del dashboard. |
 
+### Revisión de código (4 dic, revisor Opus)
+
+Corregido: redirección abierta en `/auth/callback` (`next` con tabulador o `/a/..//evil.com`; ahora se valida el origen y se rechazan controles), login CSRF por `token_hash` (el callback solo acepta PKCE `?code=`), URL del enlace de confirmación solo desde `NEXT_PUBLIC_SITE_URL` en producción, nombres con símbolos o dígitos rechazados también por la base, `profiles.email` sincronizado con Auth por trigger, el logout limpia una sesión demo olvidada y el aviso «Modo simulado» solo sale en la demo, y el proxy conserva las cabeceras de no-cache al redirigir. Verificado en la base con un bloque de pruebas que se deshace al terminar.
+
 ### Pendiente y decisiones para Daniel
+
+- **Ajustes en el panel de Supabase (Auth) que no se pueden hacer desde el código:** mínimo de contraseña 8 y exigir letras y números, «Confirm email» activo, desactivar proveedores sin uso (teléfono, anónimo), CAPTCHA (Turnstile o hCaptcha) y revisar los límites de intentos. Las llamadas a Auth salen desde el servidor, así que Supabase ve una sola IP: conviene además limitar intentos por IP y por correo en la propia acción (Upstash/KV de Vercel) antes de abrir el registro al público. «Prevent use of leaked passwords» requiere plan Pro.
+- **CSP estricta con nonce** antes de B2: la sesión del navegador vive en una cookie no HttpOnly por diseño de `@supabase/ssr`, así que un XSS futuro es el riesgo principal.
 
 - Probar un alta real con tu propio correo y el flujo de confirmación de punta a punta.
 - Cuando haya dominio, agregarlo en Auth > URL Configuration (Site URL y Redirect URLs) y definir `NEXT_PUBLIC_SITE_URL`.

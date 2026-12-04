@@ -72,6 +72,18 @@ export function validatePassword(password: string): string | null {
 
 /** Solo rutas internas: evita redirecciones abiertas tras confirmar el correo. */
 export function safeNextPath(next: string | null | undefined, fallback = "/dashboard"): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return fallback;
-  return next;
+  if (!next || !next.startsWith("/") || next.startsWith("//")) return fallback;
+  // Sin espacios, tabuladores, saltos de línea ni barras invertidas: el parser de URL los elimina o
+  // los convierte y `/\t/evil.com` terminaría en `//evil.com`.
+  if (/[\s\\\u0000-\u001f\u007f]/.test(next)) return fallback;
+  try {
+    const base = "http://lotus.invalid";
+    const u = new URL(next, base);
+    if (u.origin !== base) return fallback;
+    const out = u.pathname + u.search;
+    // `/a/..//evil.com` se normaliza a `//evil.com`, que sería otro origen.
+    return out.startsWith("//") ? fallback : out;
+  } catch {
+    return fallback;
+  }
 }

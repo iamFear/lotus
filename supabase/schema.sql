@@ -22,6 +22,9 @@ create table if not exists public.profiles (
   constraint profiles_first_name_len check (char_length(btrim(first_name)) between 1 and 80),
   constraint profiles_last_name_len  check (char_length(btrim(last_name)) between 1 and 80),
   -- celular colombiano normalizado: +57 3XX XXX XXXX
+  -- sin dígitos, símbolos de marcado ni caracteres de control (la API de Auth es pública)
+  constraint profiles_first_name_chars check (first_name !~ '[0-9<>&"`{}\[\]|;:@#$%^*=+~/\\[:cntrl:]]'),
+  constraint profiles_last_name_chars  check (last_name  !~ '[0-9<>&"`{}\[\]|;:@#$%^*=+~/\\[:cntrl:]]'),
   constraint profiles_phone_format   check (phone ~ '^\+573[0-9]{9}$'),
   constraint profiles_business_len   check (business_name is null or char_length(business_name) <= 120)
 );
@@ -65,6 +68,26 @@ begin
   return new;
 end;
 $$;
+
+-- Mantiene profiles.email alineado si el usuario cambia su correo en Auth.
+create or replace function public.sync_profile_email()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.profiles set email = new.email where id = new.id;
+  return new;
+end;
+$$;
+revoke all on function public.sync_profile_email() from public, anon, authenticated;
+
+drop trigger if exists on_auth_user_email_changed on auth.users;
+create trigger on_auth_user_email_changed
+  after update of email on auth.users
+  for each row when (old.email is distinct from new.email)
+  execute function public.sync_profile_email();
 
 -- Una función security definer en `public` queda expuesta como RPC: se cierra el acceso.
 revoke all on function public.handle_new_user() from public, anon, authenticated;

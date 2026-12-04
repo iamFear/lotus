@@ -30,6 +30,10 @@ export async function proxy(request: NextRequest) {
     const redirect = NextResponse.redirect(url);
     // Conserva las cookies renovadas: si el token se refrescó, perderlas cerraría la sesión.
     response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    ["cache-control", "expires", "pragma"].forEach((h) => {
+      const v = response.headers.get(h);
+      if (v) redirect.headers.set(h, v);
+    });
     return redirect;
   }
   return response;
