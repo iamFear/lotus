@@ -19,7 +19,7 @@ Idioma del producto y de la documentación: **español (es-CO)**. Montos en COP 
 |---|---|
 | A · MVP simulado (todo en `localStorage`, datos ficticios) | Implementado con defectos — **Sprint 4 (estabilización) es el siguiente** |
 | B1 · Beta con Supabase Auth + Postgres + RLS | Planificado (Sprint 5). Cliente y `supabase/schema.sql` existen pero las rutas aún usan `demo.ts` |
-| B2 · Suscripciones y cobro COP con **Mercado Pago** en modo prueba (webhook `POST /api/webhooks/mercadopago`) | Planificado (reemplaza a Wompi). Sin código aún. Diseño: `docs/superpowers/specs/2026-11-27-suscripciones-mercadopago-design.md` |
+| B2 · Suscripciones y cobro COP con **Wompi sandbox** (fuente de pago por cliente, cobro mensual propio, webhook `POST /api/webhooks/wompi`) | Planificado. Sin código aún. Diseño de tarjetas: `Lotus Obsidian/Guardado de tarjetas con Wompi.md`. El diseño con Mercado Pago (`docs/superpowers/specs/2026-11-27-…`) quedó histórico |
 | C · Operación comercial con dinero real | Visión futura; requiere aprobación separada |
 
 ## Stack
@@ -58,8 +58,10 @@ npm run build
 ## Decisiones vigentes (4 dic 2026)
 
 - **Next.js se queda** como framework de la app (no se migra).
-- **Proveedor de pagos: Mercado Pago** (suscripciones con plan + checkout alojado). **Wompi queda descartado**; las menciones a Wompi en `docs/`, `scripts/` y `.env.example` son históricas.
-- **Una sola cuenta receptora** de Mercado Pago: por ahora la personal de Daniel (dueño del proyecto). Las transferencias a los comercios se registran a mano. Dinero real exige aprobación aparte (etapa C).
+- **Proveedor de pagos: Wompi en sandbox** (decisión revisada el 4 dic; antes se había elegido Mercado Pago, que queda descartado). Wompi no tiene planes de suscripción: Lotus guarda la fuente de pago y cobra cada cuota con una tarea programada.
+- **Tarjetas:** Lotus nunca toca el número. El widget de Wompi en modo tokenización genera el token; el servidor crea la fuente de pago y guarda solo su id, marca, últimos 4 y vencimiento. Llaves privadas solo en variables de entorno del servidor. Detalle en la nota del vault.
+- **Una sola cuenta receptora** de Wompi: por ahora la de Daniel (dueño del proyecto). Las transferencias a los comercios se registran a mano. Dinero real exige aprobación aparte (etapa C).
+- **21st.dev** (MCP y CLI) se usa para el desarrollo de la interfaz.
 - **Las cuentas nuevas empiezan vacías**: sin transacciones ni datos sintéticos. Solo la cuenta demo (`demo@lotus.co`) conserva el seed determinista. Esto resuelve la pregunta abierta sobre el dataset sintético para cuentas de Supabase.
 - **`Lotus Obsidian/`** es la bóveda de notas del proyecto y se mantiene al día junto con `docs/`.
 

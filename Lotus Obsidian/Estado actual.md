@@ -13,7 +13,7 @@ revisado: 2026-12-04
 | Demo local | Landing, registro, login y dashboard. Sesión y movimientos en el almacenamiento del navegador, con cuenta demo y datos sintéticos por cuenta. |
 | Dashboard | Cuatro tarjetas de KPIs, área, donut, barras y tabla con búsqueda, cuatro rangos y paginación. Hay diferencias entre la serie de área y el KPI, y la barra recorta netos negativos. |
 | Supabase | Cliente de navegador, plantilla de entorno y SQL inicial. Las rutas usan la lógica local. |
-| Cobros y suscripciones | Planes, enlace público, checkout, webhooks, saldo y panel administrativo están descritos en el borrador. El árbol local carece de esas rutas e integraciones. |
+| Cobros y suscripciones | Planes, enlace público, checkout, webhooks, saldo y panel administrativo están descritos en el borrador (con Mercado Pago, hoy descartado). El guardado de tarjetas con Wompi está diseñado en [[Guardado de tarjetas con Wompi]]. El árbol local carece de esas rutas e integraciones. |
 | Despliegue | Vercel y Supabase Cloud figuran como destino. El código vive en el repositorio privado de GitHub `iamFear/lotus` (rama `main`). Estado de entornos externos sin confirmar. |
 
 ## Verificación del 4 de diciembre

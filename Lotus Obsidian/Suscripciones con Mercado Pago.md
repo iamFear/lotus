@@ -9,8 +9,8 @@ revisado: 2026-12-04
 
 # Suscripciones con Mercado Pago
 
-> [!success] Decisiones confirmadas el 4 de diciembre
-> Mercado Pago es el proveedor (Wompi descartado) y Next.js se mantiene. Todos los cobros entran a una sola cuenta: por ahora la personal de Daniel. Las cuentas nuevas de comercio empiezan vacías, sin datos sintéticos. El borrador sigue sin pasar a la spec ni a los sprints.
+> [!warning] Documento histórico
+> El 4 de diciembre se decidió usar **Wompi sandbox** en lugar de Mercado Pago. Las secciones de entidades, saldo y reversos pueden reutilizarse, pero el circuito de plan y checkout alojado ya no aplica. Ver [[Guardado de tarjetas con Wompi]]. Siguen vigentes: Next.js, una sola cuenta receptora y cuentas nuevas vacías.
 
 > [!info] Alcance del documento
 > Diseño del 27 de noviembre, todavía rotulado como borrador para aprobación. Los endpoints, estados externos y campos de API son candidatos del diseño y esperan validación en sandbox.
@@ -47,3 +47,6 @@ La propuesta elige el enfoque de plan y checkout alojado. La primera prueba de i
 Con tres cuotas mensuales de $1.000.000 COP en test, validar total de $3.000.000, alta, cuota única ante reintentos y concurrencia, rechazo de eventos inválidos, aislamiento entre comercios, transferencia administrativa y reverso único posterior al pago. Los requisitos candidatos S-01 a S-09 están en el borrador original.
 
 El flujo propuesto recibe fondos en la cuenta de Mercado Pago de Lotus y contempla transferencias manuales. El piloto con dinero real queda sujeto a revisión especializada y aprobación explícita del equipo. Véase [[Hoja de ruta y decisiones]].
+
+> [!warning] Términos de Mercado Pago (revisado 4-dic-2026)
+> Los términos de uso de Mercado Pago Colombia solo permiten usar el servicio "en nombre propio y no en representación y/o por cuenta de terceros". Recaudar para varios comercios en una sola cuenta choca con esa cláusula. Alternativa y cálculo en [[Comisión por transacción]].

@@ -8,7 +8,7 @@ revisado: 2026-12-04
 
 # Hoja de ruta y decisiones
 
-Los documentos del 24 de noviembre plantean Sprint 4 (estabilizar la demo), Sprint 5 (Supabase) y Sprint 6 (cobro COP en sandbox; Wompi era el candidato, ya descartado). El borrador del 27 de noviembre recoge la elección de Mercado Pago para suscripciones y propone empezar por Supabase, seguir con planes y webhooks, luego saldos y transferencias, y retomar después el Sprint 4 original. Falta constancia de aprobación del equipo y que esos cambios pasen a la spec y al plan de sprints.
+Los documentos del 24 de noviembre plantean Sprint 4 (estabilizar la demo), Sprint 5 (Supabase) y Sprint 6 (cobro COP en sandbox con Wompi como candidato, que es la opción vigente). El borrador del 27 de noviembre proponía Mercado Pago, hoy descartado. El borrador del 27 de noviembre recoge la elección de Mercado Pago para suscripciones y propone empezar por Supabase, seguir con planes y webhooks, luego saldos y transferencias, y retomar después el Sprint 4 original. Falta constancia de aprobación del equipo y que esos cambios pasen a la spec y al plan de sprints.
 
 | Hito | Evidencia para cerrar |
 |---|---|
@@ -24,15 +24,16 @@ Los documentos del 24 de noviembre plantean Sprint 4 (estabilizar la demo), Spri
 Daniel confirmó estas decisiones. Prevalecen sobre lo que digan los documentos del 24 y 27 de noviembre.
 
 - **Next.js se queda.** No se migra el framework de la app.
-- **Mercado Pago, no Wompi.** Las suscripciones y cobros de prueba van con Mercado Pago. Wompi queda descartado como candidato.
-- **Una sola cuenta receptora.** Por ahora todos los cobros entran a la cuenta personal de Daniel en Mercado Pago, no a una cuenta empresarial de Lotus. Cambiarla antes de dinero real es una decisión pendiente.
+- **Wompi sandbox, no Mercado Pago.** Decisión revisada el mismo día: la mañana eligió Mercado Pago y por la tarde se pasó a Wompi, que permite llaves de prueba sin esperar aprobación y cobra menos (cifra por validar). Wompi no tiene planes de suscripción: Lotus guarda la fuente de pago y cobra cada cuota. Ver [[Guardado de tarjetas con Wompi]].
+- **Una sola cuenta receptora.** Por ahora todos los cobros entran a la cuenta de Daniel en Wompi, no a una cuenta empresarial de Lotus. Cambiarla antes de dinero real es una decisión pendiente.
+- **21st.dev** se usa para el desarrollo de la interfaz (MCP configurado a nivel de usuario; falta autenticar).
 - **Las cuentas nuevas empiezan vacías.** Sin movimientos ni datos sintéticos. Solo la cuenta demo conserva el seed determinista. Esto cierra la pregunta abierta sobre el dataset sintético.
 - **Repositorio privado en GitHub** (`iamFear/lotus`, rama `main`) como fuente del código y de estas notas.
 
 ## Decisiones registradas en el borrador
 
 - El producto se concentra en cobros recurrentes con tarjeta mediante un enlace explicativo y checkout alojado.
-- Mercado Pago es el proveedor elegido en la propuesta. La cuenta receptora es, por ahora, la personal de Daniel (ver decisiones confirmadas), con transferencias manuales registradas desde un panel interno.
+- El borrador proponía Mercado Pago (ya no vigente). Se conserva la idea de una cuenta receptora única con transferencias manuales registradas desde un panel interno.
 - Los reversos descuentan el neto de la cuota, incluso si el comercio recibió el pago. El saldo puede compensarse con cuotas posteriores.
 
 ## Decisiones abiertas
