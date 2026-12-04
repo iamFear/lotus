@@ -1,0 +1,6 @@
+{
+  "name": "contexto",
+  "version": "0.3.0",
+  "description": "Cuánto contexto lleva usado la sesión y botón para compactarlo",
+  "types": "./types/index.d.ts"
+}

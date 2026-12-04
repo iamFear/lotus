@@ -27,5 +27,6 @@ Lotus busca que negocios colombianos puedan cobrar y entender cuánto reciben en
 | Decidir cuánto cobra Lotus por cuota | [[Comisión por transacción]] |
 | Alinear el siguiente trabajo y decidir qué falta | [[Hoja de ruta y decisiones]] |
 | Arrancar en local y volver a los documentos originales | [[Operación local y fuentes]] |
+| Ver el caché y el contexto de Claude Code mientras se trabaja | [[Mods de Claude Code]] |
 
 Mantener los requisitos y criterios en `docs/SPEC.md` y la evidencia de entrega en `docs/SPRINTS.md`. Actualizar este mapa cuando cambien el estado o las decisiones.
