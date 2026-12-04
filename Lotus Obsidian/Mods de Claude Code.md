@@ -9,7 +9,15 @@ revisado: 2026-12-04
 
 # Mods de Claude Code
 
-Dos mods de Claude Code que acompañan el trabajo en Lotus. No son parte del producto. El código está en `mods/` (copia) y en `~/.claude/dev-mods/` (la que se carga). Detalle técnico en `mods/README.md`.
+Dos mods de Claude Code que acompañan el trabajo en Lotus. No son parte del producto. El código está en `mods/`, que es también lo que carga Claude Code. Detalle técnico en `mods/README.md`.
+
+## Dónde se ven
+
+Encima del prompt, en **cualquier sesión nueva** de Claude Code en el Mac: la terminal o la pestaña Code de la app de escritorio. No se ven en el chat del proyecto de Claude, que no es una pantalla de Claude Code y no carga mods.
+
+## Instalación persistente
+
+`mods/` es un marketplace local llamado `lotus-mods`, instalado a nivel de usuario el 4 dic 2026 (`claude plugin marketplace add ~/Documents/Lotus/mods` y `claude plugin install <mod>@lotus-mods --scope user`). Claude Code lee los mods directamente de esa carpeta: un cambio ahí llega con `/reload-plugins` o abriendo otra sesión. Si la carpeta se mueve, dejan de cargar.
 
 | Mod | Muestra | Botón |
 |---|---|---|

@@ -1,0 +1,17 @@
+{
+  "name": "lotus-mods",
+  "owner": { "name": "Daniel" },
+  "description": "Mods de Claude Code para trabajar en Lotus",
+  "plugins": [
+    {
+      "name": "cache-caliente",
+      "source": "./cache-caliente",
+      "description": "Cuenta regresiva del caché de prompt y botón para mantenerlo caliente"
+    },
+    {
+      "name": "contexto",
+      "source": "./contexto",
+      "description": "Contexto usado de la sesión y botón para compactar"
+    }
+  ]
+}

@@ -189,7 +189,7 @@ export const register: Register = on => {
       // nunca bloquear tu mensaje por el mod
     }
     return next(e)
-  })
+  }).catch(($, e, next) => next(e))
 
   on('session.end', async ($, e, next) => {
     await stayAwake($, false)
