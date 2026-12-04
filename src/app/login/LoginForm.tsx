@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signInAction, type AuthState } from "@/app/auth/actions";
 import { AuthField } from "@/components/AuthField";
-import { CAPTCHA_ENABLED, TurnstileField } from "@/components/TurnstileField";
+import { CAPTCHA_ENABLED, CaptchaField } from "@/components/CaptchaField";
 import { loginLocal, registerLocal } from "@/lib/demo";
 
 const DEMO_EMAIL = "demo@lotus.co";
@@ -64,7 +64,7 @@ export default function LoginForm({ confirmError }: { confirmError: boolean }) {
               <AuthField label="Contraseña" name="password" type="password" autoComplete="current-password" required placeholder="••••••••" />
             </div>
 
-            <TurnstileField resetSignal={state} onSolved={setCaptchaOk} />
+            <CaptchaField resetSignal={state} onSolved={setCaptchaOk} />
 
             {error && (
               <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-red-100">{error}</p>

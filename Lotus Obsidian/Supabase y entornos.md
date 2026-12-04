@@ -51,11 +51,12 @@ Véase [[Arquitectura de la demo]] para el flujo vigente y [[Suscripciones con M
 | `tsc`, `eslint`, `next build` | Pasan. Se eliminaron los 2 errores `set-state-in-effect` del dashboard. |
 
 ### CAPTCHA (4 dic, tarde)
-- Daniel activó el CAPTCHA en Supabase (Auth > Attack Protection). Comprobado contra la API real: sin token, `signInWithPassword` responde `captcha_failed`; con un token de prueba falso también lo rechaza, o sea que Supabase sí lo valida en el servidor.
-- Consecuencia: sin widget en el formulario nadie puede registrarse ni entrar (la cuenta demo es local y no se afecta). Por eso el formulario de login y el de registro llevan el widget de Cloudflare Turnstile (`src/components/TurnstileField.tsx`): escribe el token en un campo oculto `captchaToken`, la Server Action lo pasa como `options.captchaToken` y, si Supabase responde `captcha_failed`, muestra un mensaje genérico. El token es de un solo uso: el widget se reinicia tras cada respuesta del servidor.
-- Variable: `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (llave pública del sitio; el secreto vive solo en Supabase). Sin ella no se dibuja el widget (útil en local con el CAPTCHA apagado).
-- En Cloudflare, el widget debe permitir los hostnames `localhost` y `lotus-demo-col.vercel.app`.
-- Cuando se agregue una CSP estricta (antes de Wompi) habrá que permitir `https://challenges.cloudflare.com` en `script-src` y `frame-src`.
+- Daniel activó **hCaptcha** en Supabase (Auth > Attack Protection). Comprobado contra la API real: sin token, `signInWithPassword` responde `captcha_failed`; con un token falso también lo rechaza, o sea que Supabase sí lo valida en el servidor.
+- Consecuencia: sin widget en el formulario nadie puede registrarse ni entrar (la cuenta demo es local y no se afecta). Por eso el login y el registro llevan el widget de hCaptcha (`src/components/CaptchaField.tsx`): escribe el token en un campo oculto `captchaToken`, la Server Action lo pasa como `options.captchaToken` y, si Supabase responde `captcha_failed`, muestra un mensaje genérico. El token es de un solo uso: el widget se reinicia tras cada respuesta del servidor.
+- Variable: `NEXT_PUBLIC_HCAPTCHA_SITE_KEY` (llave pública del sitio; el secreto vive solo en Supabase). Sin ella no se dibuja el widget (útil en local con el CAPTCHA apagado).
+- En hCaptcha, el sitio debe permitir los dominios `localhost` y `lotus-demo-col.vercel.app`.
+- Cuando se agregue una CSP estricta (antes de Wompi) habrá que permitir `https://js.hcaptcha.com` y `https://*.hcaptcha.com` en `script-src`, `frame-src`, `style-src` y `connect-src`.
+- Nota: primero se implementó Turnstile por suposición mía; Daniel había configurado hCaptcha y se cambió.
 
 ### Revisión de código (4 dic, revisor Opus)
 

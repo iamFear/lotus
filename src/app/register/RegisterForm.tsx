@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import Link from "next/link";
 import { signUpAction, type AuthState } from "@/app/auth/actions";
 import { AuthField } from "@/components/AuthField";
-import { CAPTCHA_ENABLED, TurnstileField } from "@/components/TurnstileField";
+import { CAPTCHA_ENABLED, CaptchaField } from "@/components/CaptchaField";
 
 export default function RegisterForm({ initialEmail }: { initialEmail: string }) {
   const [state, action, pending] = useActionState<AuthState, FormData>(signUpAction, {});
@@ -49,7 +49,7 @@ export default function RegisterForm({ initialEmail }: { initialEmail: string })
           <AuthField label="Contraseña" name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={72} hint="Mínimo 8 caracteres, con letras y números." error={fe.password} />
         </div>
 
-        <TurnstileField resetSignal={state} onSolved={setCaptchaOk} />
+        <CaptchaField resetSignal={state} onSolved={setCaptchaOk} />
 
         {state.error && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{state.error}</p>}
 

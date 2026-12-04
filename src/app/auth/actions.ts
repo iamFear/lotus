@@ -25,7 +25,7 @@ async function siteOrigin(): Promise<string | null> {
   return h.get("origin") ?? "http://localhost:3000";
 }
 
-// Token de Cloudflare Turnstile (un solo uso). Supabase lo valida con el secreto configurado en Auth.
+// Token de hCaptcha (un solo uso). Supabase lo valida con el secreto configurado en Auth.
 function captchaTokenOf(form: FormData): string | undefined {
   const t = String(form.get("captchaToken") ?? "").slice(0, 2048);
   return t || undefined;

@@ -2,35 +2,39 @@
 
 import { useEffect, useRef, useState } from "react";
 
-// Llave PÚBLICA del sitio (Cloudflare Turnstile). El secreto vive solo en Supabase > Auth > Attack Protection.
-export const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
+// Llave PÚBLICA del sitio (hCaptcha). El secreto vive solo en Supabase > Auth > Attack Protection.
+export const HCAPTCHA_SITE_KEY = process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY ?? "";
 /** Si hay llave, el formulario debe esperar el token antes de enviarse. */
-export const CAPTCHA_ENABLED = TURNSTILE_SITE_KEY !== "";
+export const CAPTCHA_ENABLED = HCAPTCHA_SITE_KEY !== "";
 
-const SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+const READY_CALLBACK = "__lotusHcaptchaReady";
+const SCRIPT_SRC = `https://js.hcaptcha.com/1/api.js?render=explicit&onload=${READY_CALLBACK}&recaptchacompat=off&hl=es`;
 
-interface TurnstileApi {
+interface HCaptchaApi {
   render(el: HTMLElement, opts: Record<string, unknown>): string;
   reset(id: string): void;
   remove(id: string): void;
 }
 declare global {
   interface Window {
-    turnstile?: TurnstileApi;
+    hcaptcha?: HCaptchaApi;
+    [READY_CALLBACK]?: () => void;
   }
 }
 
-let scriptPromise: Promise<TurnstileApi> | null = null;
-function loadTurnstile(): Promise<TurnstileApi> {
-  if (window.turnstile) return Promise.resolve(window.turnstile);
-  scriptPromise ??= new Promise<TurnstileApi>((resolve, reject) => {
+let scriptPromise: Promise<HCaptchaApi> | null = null;
+function loadHcaptcha(): Promise<HCaptchaApi> {
+  if (window.hcaptcha) return Promise.resolve(window.hcaptcha);
+  scriptPromise ??= new Promise<HCaptchaApi>((resolve, reject) => {
+    // hCaptcha pide renderizar solo desde el callback `onload`, cuando el SDK ya terminó de iniciarse.
+    window[READY_CALLBACK] = () => (window.hcaptcha ? resolve(window.hcaptcha) : reject(new Error("hcaptcha")));
     const s = document.createElement("script");
     s.src = SCRIPT_SRC;
     s.async = true;
-    s.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error("turnstile")));
+    s.defer = true;
     s.onerror = () => {
       scriptPromise = null; // permite reintentar al volver a montar
-      reject(new Error("turnstile"));
+      reject(new Error("hcaptcha"));
     };
     document.head.appendChild(s);
   });
@@ -38,11 +42,11 @@ function loadTurnstile(): Promise<TurnstileApi> {
 }
 
 /**
- * Widget de verificación anti-bots. Escribe el token en un campo oculto `captchaToken` del formulario
+ * Widget de verificación anti-bots (hCaptcha). Escribe el token en un campo oculto `captchaToken` del formulario
  * y avisa con `onSolved` si hay un token válido. El token es de un solo uso: `resetSignal` debe cambiar
  * (p. ej. el estado devuelto por la Server Action) después de cada envío para pedir uno nuevo.
  */
-export function TurnstileField({
+export function CaptchaField({
   resetSignal,
   onSolved,
 }: {
@@ -62,12 +66,11 @@ export function TurnstileField({
   useEffect(() => {
     if (!CAPTCHA_ENABLED) return;
     let cancelled = false;
-    loadTurnstile()
+    loadHcaptcha()
       .then((api) => {
         if (cancelled || !box.current) return;
         widgetId.current = api.render(box.current, {
-          sitekey: TURNSTILE_SITE_KEY,
-          language: "es",
+          sitekey: HCAPTCHA_SITE_KEY,
           callback: (t: string) => {
             setToken(t);
             onSolvedRef.current(true);
@@ -87,15 +90,15 @@ export function TurnstileField({
       });
     return () => {
       cancelled = true;
-      if (widgetId.current && window.turnstile) window.turnstile.remove(widgetId.current);
+      if (widgetId.current && window.hcaptcha) window.hcaptcha.remove(widgetId.current);
       widgetId.current = null;
     };
   }, []);
 
   // Un token ya se gastó: pedir otro tras cada respuesta del servidor.
   useEffect(() => {
-    if (widgetId.current && window.turnstile) {
-      window.turnstile.reset(widgetId.current);
+    if (widgetId.current && window.hcaptcha) {
+      window.hcaptcha.reset(widgetId.current);
       setToken("");
       onSolvedRef.current(false);
     }
