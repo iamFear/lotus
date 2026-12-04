@@ -87,3 +87,13 @@ export function safeNextPath(next: string | null | undefined, fallback = "/dashb
     return fallback;
   }
 }
+
+/** Tope generoso: un token real de hCaptcha ronda los 2–4 KB. Cortarlo lo invalida (invalid-input-response). */
+export const MAX_CAPTCHA_TOKEN_LENGTH = 16384;
+
+/** Token de CAPTCHA tal cual lo envió el widget; vacío o desmesurado se trata como ausente (nunca se recorta). */
+export function normalizeCaptchaToken(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  if (raw.length === 0 || raw.length > MAX_CAPTCHA_TOKEN_LENGTH) return undefined;
+  return raw;
+}
