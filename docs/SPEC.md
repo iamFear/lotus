@@ -1,0 +1,119 @@
+# Lotus — Especificación de producto y desarrollo
+
+**Versión 1.1 · 24 de noviembre de 2026 · MVP simulado y propuesta de beta conectada**
+
+Plan de implementación y evidencia de cierre en [SPRINTS.md](SPRINTS.md).
+
+## 1. Problema y objetivo
+
+Lotus busca que negocios colombianos entiendan cuánto recibieron, cuánto enviaron y qué explica su neto. El MVP valida la experiencia de análisis con datos ficticios. La beta propuesta añade una cuenta persistente y un flujo de cobro de prueba para validar que un pago aparece correctamente en el tablero.
+
+| Usuario | Trabajo que necesita resolver |
+|---|---|
+| Freelancer exportador | Compartir un enlace de cobro y entender cuánto recibiría en COP. |
+| Hotel boutique o negocio turístico | Identificar pagos de reservas y consultar su flujo de ingresos y egresos. |
+| Comercio electrónico | Verificar transacciones por canal y entender las deducciones que afectan su liquidación. |
+
+El informe ejecutivo prioriza freelancers y hoteles boutique para la validación inicial. El modelo freemium de Starter, Grow y Scale describe la estrategia comercial. Precios, límites de planes y cargos automáticos quedan para una decisión posterior. Como meta propuesta de validación del MVP, al menos 4 de 5 participantes deben poder localizar el neto del último mes y explicar cómo se calcula sin ayuda del facilitador. Registrar resultado, confusiones y abandono por sesión.
+
+## 2. Estado comprobado y etapas
+
+| Etapa | Resultado esperado | Evidencia disponible al 24 de noviembre |
+|---|---|---|
+| A · MVP simulado | Landing, cuenta local y tablero individual con un año de transacciones ficticias. | Las cuatro rutas existen. Las funciones locales de registro, login, persistencia y logout pasaron una prueba aislada con dos cuentas. El gráfico de área no cuadra con ingresos. ESLint reporta dos errores en el dashboard. |
+| B1 · Beta con Supabase | Autenticación y persistencia compartidas entre navegadores, con datos sintéticos protegidos por usuario. | Existe el cliente de navegador y un esquema SQL inicial. Las rutas aún llaman a `demo.ts`. Aplicar el esquema y rellenar `.env.local` por sí solos deja los flujos actuales en local. |
+| B2 · Beta de pagos de prueba | Un cobro COP en sandbox y su evento verificado aparecen en el dashboard del comercio correspondiente. | Wompi es el candidato histórico. No hay integración, endpoints de pago ni webhooks en el código. |
+| C · Operación comercial | Cobros y liquidaciones reales con alcance, roles y requisitos aprobados. | Visión futura. Requiere un proyecto y una decisión de lanzamiento propios. |
+
+En A se pueden consultar movimientos simulados. El checkout, los links/QR de cobro, la API comercial, el desglose fiscal, USD/FX, DIAN, los desembolsos, los roles y la facturación de planes quedan fuera de su entrega. B2 incorpora únicamente un circuito de prueba en COP. Cualquier piloto con fondos reales requiere aprobación separada y revisión especializada antes de comprometer alcance o fechas.
+
+### Fuentes y decisiones de la revisión
+
+| Fuente | Uso en esta especificación |
+|---|---|
+| [Código de la app](../src/app/), [lógica local](../src/lib/demo.ts), [package.json](../package.json) y [lockfile](../package-lock.json) | Fuente del comportamiento implementado. Next.js 16.4.6, React 19.3.0, TypeScript, Tailwind 4.3.3 y Recharts 3.11.0 según el manifiesto y lockfile. |
+| [Esquema Supabase](../supabase/schema.sql), [cliente](../src/lib/supabaseClient.ts) y [variables de entorno](../.env.example) | Punto de partida de B1, pendiente de integración y pruebas de políticas. |
+| [Design system](DESIGN-SYSTEM.md) y [CSS global](../src/app/globals.css) | Para el MVP se conserva la UI blanca y morada implementada, con fondo lavanda. El prompt anterior y el informe describen una variante navy/emerald. |
+| [Tech stack](TECH-STACK.md), [modelo de negocio](BUSINESS-MODEL.md) e [informe ejecutivo](../Lotus-Informe-Ejecutivo-para-equipo.pdf) | Contexto de arquitectura y negocio. Las menciones a Next.js 14, «auth real» y unas 1.800 operaciones son históricas. La prueba aislada generó 2.673 y 2.645 transacciones para dos cuentas, y el código no fija un conteo. Las tarifas y cifras del informe requieren validación aparte si se usan para decidir precios o contratar proveedores. |
+| [README](../README.md) y [generador del informe](../scripts/generar_informe.py) | El README es el inicial de Next.js. El generador usa una ruta absoluta local y contiene el texto histórico del PDF. |
+
+## 3. Requisitos del MVP simulado
+
+| ID | Requisito | Criterio de aceptación | Situación |
+|---|---|---|---|
+| A-01 | Landing y alcance visible | Desde `/`, los CTA llegan a `/login` y `/register`. Landing, auth y dashboard identifican los datos como simulados y presentan los cobros e integraciones como futuros mientras estén pendientes. | Las rutas existen. Parte de la landing y del login anuncia capacidades futuras como disponibles. |
+| A-02 | Registro local | Dado un correo válido, una contraseña de al menos seis caracteres y los campos opcionales de nombre/negocio, el registro crea una cuenta y abre el dashboard. El correo se recorta y normaliza a minúsculas. Los blancos opcionales usan el prefijo del correo y «Mi negocio». Correo duplicado, correo inválido o contraseña corta muestran error y permiten corregir. | Implementado. Pendiente de volver a recorrer la UI y cubrir errores de almacenamiento. |
+| A-03 | Login y cuenta demo | Una cuenta válida abre el dashboard. Un correo inexistente ofrece el registro con ese correo precargado. Una contraseña incorrecta no concede acceso. En un navegador limpio, un clic en Entrar con las credenciales públicas `demo@lotus.co` / `lotus123` abre la cuenta demo, y un segundo intento reutiliza cuenta y datos. Los intentos de otros correos no crean ni activan la sesión demo. | Login local probado en funciones. El aprovisionamiento actual se dispara para todos los intentos y depende de un import asíncrono y una espera fija. |
+| A-04 | Sesión y cierre de sesión | Recargar conserva la sesión local. Abrir `/dashboard` sin sesión redirige a `/login` sin mostrar transacciones. Cerrar sesión lleva a `/` y volver al dashboard exige login. El control de cierre es visible en escritorio y móvil. Tras cambiar de cuenta, se muestran únicamente sus datos. | El dashboard comprueba la sesión en el cliente. El botón queda oculto en móvil junto con la barra lateral. |
+| A-05 | Datos sintéticos por cuenta | Una cuenta nueva recibe movimientos para una ventana móvil de hasta 365 días, con generación reproducible al fijar el correo y la fecha base. Volver a entrar conserva los registros guardados. Las cuentas con un dataset existente conservan sus datos. Ante almacenamiento indisponible o dañado, se informa el error sin dejar una sesión utilizable a medias ni mostrar movimientos de otra cuenta. | Persistencia local y separación por cuenta verificadas en funciones. Falta cubrir recuperación y fallos parciales en el flujo completo. |
+| A-06 | Rangos y gráficos coherentes | Mes abre por defecto. Día, Semana, Mes y Año aplican la misma ventana a KPIs, gráficos y tabla. La suma del área iguala a Ingresos. Las barras muestran egresos y neto negativo cuando corresponda. Con un rango vacío, KPIs en cero y tabla en estado vacío. Ver reglas y casos de prueba abajo. | El área recibe todas las transacciones y los buckets de Mes omiten fechas intermedias. La barra de Neto oculta valores negativos. |
+| A-07 | Búsqueda y paginación | La tabla busca por cliente, concepto, método, estado y monto sin distinguir mayúsculas. Ordena de más reciente a más antiguo y muestra hasta doce filas por página. Cambiar búsqueda o rango vuelve a la primera página. La búsqueda afecta únicamente la tabla. | Implementado en la ruta. ESLint falla en el efecto que reinicia la página. |
+| A-08 | Usabilidad y rendimiento | Flujos principales con teclado y a 360 px de ancho, foco visible, campos con nombre accesible, controles táctiles de al menos 44 px y contraste de texto normal de al menos 4,5:1. El desplazamiento horizontal queda dentro de la tabla. El objetivo de cambio de rango es un p95 inferior a 500 ms entre clic y actualización visible, con 3.000 registros y 20 cambios medidos en un navegador de escritorio. Registrar navegador, equipo y dataset. | Criterios por medir. Los campos de registro tienen placeholders, y varios controles carecen de una etiqueta asociada o nombre accesible. |
+
+### Reglas de datos y métricas
+
+- **Modelo de la demo.** `DemoUser` contiene `id`, `email`, `name`, `business`, `passHash` y `createdAt`. `Transaction` contiene `id`, `date` (ISO), `amount` (entero COP no negativo), `method`, `status`, `type`, `customer` y `description`. Métodos simulados: Tarjeta, PSE, Nequi, Bre-B y Link. Estados: aprobada, pendiente, fallida y reembolso. Direcciones: recibida y enviada. `lotus_users_v1`, `lotus_session_v1` y `lotus_tx_<id>_v1` identifican el almacenamiento local vigente.
+- **Tiempo.** Regla propuesta para A-06: un único corte `ahora` por cálculo, con intervalos móviles de 24 h, 7, 30 y 365 días. Incluir el límite inicial y excluir el final. Conservar instantes en ISO y mostrar fechas y agrupar en `America/Bogota`. El área agrupa en bloques de dos horas para Día, por fecha para Semana/Mes y por mes calendario para Año. Cada movimiento del rango cae en un único bucket, incluidos los buckets parciales. Ordenar cronológicamente por identificador de fecha y usar etiquetas cortas para mostrar.
+- **Universo de cálculo.** Sea `T` el conjunto de transacciones del rango, `R` sus recibidas aprobadas y `E` sus enviadas aprobadas. Las transacciones pendientes, fallidas y reembolsadas aparecen en la tabla y cuentan para el denominador de aprobación. En A los reembolsos no alteran el neto simulado.
+- **Presentación.** Fechas y montos en formato `es-CO`. COP sin decimales y aprobación con un decimal. Calcular usando montos originales y formatear el resultado al mostrarlo.
+
+| Métrica o componente | Definición |
+|---|---|
+| Ingresos | Suma de montos de `R`. |
+| Enviado / costos | Suma de montos de `E`. |
+| Neto simulado | Ingresos menos Enviado. Conserva su signo. |
+| Conteo | Tamaño de `T`. El conteo mostrado junto a la tabla representa los resultados de búsqueda. |
+| Ticket promedio | Ingresos dividido por el número de `R`, o cero si está vacío. |
+| Aprobación | `100 × (tamaño de R + tamaño de E) / tamaño de T`, o cero si `T` está vacío. |
+| Área | Suma de `R` por bucket. Su total coincide con Ingresos. |
+| Donut por método | Montos y conteos de `R` y `E` agrupados por método, así que el total de montos es Ingresos más Enviado. Mostrar que incluye ambas direcciones. |
+| Barras de flujo | Ingresos, Enviado y Neto con el mismo corte de tiempo. |
+
+### Casos de aceptación reproducibles
+
+| Caso | Datos y acción | Resultado esperado |
+|---|---|---|
+| QA-01 · Identidad local | Navegador limpio, demo en primer clic, login inválido, correo desconocido que enlaza a registro, duplicado con cambio de mayúsculas, dos cuentas, recarga y logout. | Se cumplen A-02 a A-05. El intento fallido no deja activa otra sesión. Sin sesión, el acceso directo al dashboard redirige. Revisar también en vista móvil. |
+| QA-02 · Métricas | Dentro del rango: dos recibidas aprobadas PSE de 120.000 y 60.000 COP, una enviada aprobada Tarjeta de 40.000 COP y tres movimientos de 30.000, 20.000 y 10.000 COP en estado pendiente, fallida y reembolso respectivamente. | Ingresos 180.000, Enviado 40.000, Neto 140.000, Ticket 90.000, Aprobación 50,0 % y 6 transacciones. Área 180.000. Donut 220.000 en total. |
+| QA-03 · Ventanas | Para cada rango, fijar reloj y añadir movimientos aprobados justo antes del inicio, en el inicio, justo antes del cierre y en el cierre. Incluir dos fechas consecutivas de la vista Mes, un cambio de año y un cruce de medianoche en Bogotá. | Solo entran los movimientos entre inicio inclusivo y fin exclusivo. Cada incluido se contabiliza una vez, los buckets quedan ordenados, y KPIs, gráficos y tabla coinciden. |
+| QA-04 · Tabla y estados | Crear 13 filas coincidentes, ir a página 2, cambiar rango y búsqueda, probar búsqueda sin coincidencias. Usar también un rango sin datos y otro con Enviado superior a Ingresos. | Páginas de 12 y 1 fila, reinicio a página 1, búsqueda solo en tabla, ceros en rango vacío y Neto negativo en KPI y barras. |
+| QA-05 · Degradación local | Simular error de lectura o escritura y recargar con una sesión sin usuario válido. Probar con una cuenta antigua que ya tiene dataset. | Aviso de error o salida a login según el caso, sin sesión nueva a medias. Los datos válidos anteriores se conservan. |
+| QA-06 · Accesibilidad y velocidad | A 360 px recorrer registro, login, filtros, tabla y logout con teclado. Hacer la medición de rango de A-08. | Controles utilizables y evidencia del p95. Se puede cerrar sesión sin mostrar el sidebar de escritorio. |
+
+## 4. Requisitos propuestos para la beta conectada
+
+### B1 · Identidad y datos en Supabase
+
+| ID | Requisito | Criterio de aceptación |
+|---|---|---|
+| B-01 | Sesión de Supabase con entornos explícitos | Alta, login, logout y recuperación de sesión usan Supabase Auth en beta, con comprobación antes de servir datos privados. La misma cuenta iniciada por separado en dos navegadores consulta el mismo perfil. Si un despliegue beta está mal configurado, presenta error de configuración. La demo local sigue disponible en su entorno y su identidad queda separada. |
+| B-02 | Aprovisionamiento seguro y repetible | Crear perfil y dataset sintético como máximo una vez por usuario. Repetir o ejecutar simultáneamente la operación y reintentar un fallo parcial conserva un perfil y un conjunto único de movimientos. Las contraseñas, hashes y sesiones de `localStorage` no se trasladan. Los movimientos de sandbox se identifican por su fuente cuando conviven con históricos sintéticos. |
+| B-03 | Aislamiento de lectura y escritura | Verificar RLS y permisos con cuentas A y B y una sesión anónima. Cada cuenta ve solo su perfil y sus movimientos. Una cuenta de comercio no puede insertar, alterar ni borrar movimientos de pago. Las credenciales privilegiadas viven del lado servidor. El acceso a dashboard y a datos privados se comprueba también al solicitar los datos. |
+| B-04 | Equivalencia del dashboard | El dashboard conserva las reglas de A-06 y A-07 al leer de Postgres. Una carga de 3.000 registros verifica que el conteo y las sumas incluyan todas las páginas aplicables. Cambiar de cuenta o cerrar sesión no deja datos de la sesión previa en pantalla. |
+
+El esquema actual vincula `profiles.id` con `auth.users.id` y `transactions.user_id` con `profiles.id`. Las transacciones tienen `occurred_at`, `amount_cop`, `method`, `status`, `direction`, `customer` y `description`, e índice por usuario y fecha. Las políticas actuales `FOR ALL` para filas propias requieren revisión de permisos antes de B2. Mantener tipos y restricciones equivalentes al traducir `date` a `occurred_at`, `amount` a `amount_cop` y `type` a `direction`. La identidad y la relación con el comercio se determinan por ID de usuario verificado, y el MVP mantiene un negocio por cuenta.
+
+### B2 · Cobro COP en sandbox
+
+| ID | Requisito | Criterio de aceptación |
+|---|---|---|
+| B-05 | Crear cobro de prueba | Un comercio autenticado crea un cobro con concepto, monto válido y referencia única asociada a su identidad. El pagador abre un checkout alojado del proveedor de pruebas desde un enlace compartible. La interfaz identifica el ambiente sandbox y no recoge datos sensibles de pago en formularios de Lotus. |
+| B-06 | Confirmar pago con eventos del proveedor | El servidor valida autenticidad, ambiente, referencia, monto y moneda contra el cobro registrado. Un evento válido actualiza el estado y su proyección en transacciones sin duplicar. Un evento falsificado, desconocido o que revierta de forma inválida un estado terminal no cambia el cobro. Repeticiones concurrentes y fallos parciales son recuperables. La redirección del navegador no confirma por sí sola el pago. |
+| B-07 | Seguimiento y conciliación de prueba | Probar pago aprobado y fallido, evento duplicado y evento inválido. Para el aprobado, el comercio ve una sola fila con su referencia, método, monto y estado. Una cuenta distinta no ve esa fila. Las incidencias pueden investigarse con referencia y estado del procesamiento sin exponer secretos en los registros. |
+
+**Contrato a registrar antes de construir B2.** Confirmar proveedor y métodos soportados en sandbox. Documentar formato del monto, identificadores de cobro y evento, validación oficial de autenticidad, correspondencia de estados y tratamiento de reintentos. Ruta candidata para Wompi: `POST /api/webhooks/wompi`. El contrato específico depende del proveedor elegido.
+
+## 5. Cambios dirigidos por especificación
+
+1. **Definir.** Antes de implementar, actualizar los requisitos afectados, sus criterios observables y la etapa de entrega. Mantener los IDs. Registrar los cambios de alcance o fórmulas y su razón.
+2. **Implementar.** Vincular cada tarea con al menos un requisito. Mantener regresiones reproducibles para fórmulas, rangos, aislamiento y los escenarios que motivan un cambio.
+3. **Aceptar.** Ejecutar los criterios del requisito y registrar comando, caso, resultado y entorno en el sprint. Cambiar el estado con evidencia. Un criterio bloqueado queda abierto con su causa y el siguiente paso.
+
+### Decisiones pendientes del equipo
+
+| Decisión | Momento |
+|---|---|
+| Confirmar los rangos móviles, la zona horaria de Bogotá y la regla de buckets de A-06. | Al iniciar Sprint 4. Son las reglas propuestas en esta revisión. |
+| Definir quién gestiona el entorno Supabase, el dominio y el acceso de prueba. | Antes de integrar B1 en un entorno compartido. |
+| Confirmar proveedor y rieles sandbox. Priorizar enlace compartible por WhatsApp como primer flujo y revisar API pública después de validar la beta. | Al preparar Sprint 6. El orden del primer vertical es una propuesta. |
+| Confirmar si procede USD/FX, conciliación, DIAN o payouts, con responsables y alcance. | Después de demostrar B2 y antes de comprometer una entrega posterior. |

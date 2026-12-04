@@ -1,0 +1,258 @@
+"use client";
+
+export const dynamic = "force-dynamic";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
+  BarChart, Bar, PieChart, Pie, Cell,
+} from "recharts";
+import {
+  DemoUser, Transaction, RangeKey,
+  getSessionUser, logoutLocal, loadTransactions,
+  filterByRange, summarize, groupForChart, byMethod,
+} from "@/lib/demo";
+import { cop, num, pct, shortDate } from "@/lib/format";
+
+const RANGES: { key: RangeKey; label: string }[] = [
+  { key: "dia", label: "Día" },
+  { key: "semana", label: "Semana" },
+  { key: "mes", label: "Mes" },
+  { key: "anio", label: "Año" },
+];
+
+const COLORS = ["#7C3AED", "#A78BFA", "#4C1D95", "#FFB020", "#38BDF8"];
+
+export default function DashboardPage() {
+  const router = useRouter();
+  const [user, setUser] = useState<DemoUser | null>(null);
+  const [txs, setTxs] = useState<Transaction[]>([]);
+  const [range, setRange] = useState<RangeKey>("mes");
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const perPage = 12;
+
+  useEffect(() => {
+    const u = getSessionUser();
+    if (!u) { router.push("/login"); return; }
+    setUser(u);
+    setTxs(loadTransactions(u.id));
+  }, [router]);
+
+  useEffect(() => { setPage(1); }, [range, q]);
+
+  const filtered = useMemo(() => filterByRange(txs, range), [txs, range]);
+  const summary = useMemo(() => summarize(filtered), [filtered]);
+  const chartData = useMemo(() => groupForChart(txs, range), [txs, range]);
+  const methods = useMemo(() => byMethod(filtered), [filtered]);
+
+  const searched = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    const base = [...filtered].sort((a, b) => +new Date(b.date) - +new Date(a.date));
+    if (!s) return base;
+    return base.filter((t) =>
+      [t.customer, t.description, t.method, t.status, String(t.amount)].join(" ").toLowerCase().includes(s)
+    );
+  }, [filtered, q]);
+
+  const totalPages = Math.max(1, Math.ceil(searched.length / perPage));
+  const pageRows = searched.slice((page - 1) * perPage, page * perPage);
+
+  if (!user) return <div className="grid min-h-screen place-items-center text-sm text-slate-700">Verificando sesión…</div>;
+
+  return (
+    <div className="flex min-h-screen bg-[#ECE9F7] text-[#131022]">
+      {/* Sidebar */}
+      <aside className="hidden w-60 shrink-0 flex-col bg-[#5B21B6] p-5 text-white md:flex">
+        <div className="flex items-center gap-2">
+          <div className="grid h-9 w-9 place-items-center rounded-xl bg-white text-xl font-black text-[#7C3AED]">◈</div>
+          <div>
+            <p className="font-extrabold leading-none">Lotus</p>
+            <p className="text-xs text-white/50">{user.business}</p>
+          </div>
+        </div>
+        <nav className="mt-8 space-y-1 text-sm">
+          {["Resumen", "Pagos", "Links de pago", "Clientes", "Payouts", "Ajustes"].map((item, i) => (
+            <p key={item} className={`rounded-lg px-3 py-2 ${i === 0 ? "bg-white/10 font-bold" : "text-white/85 hover:bg-white/5"}`}>{item}{i === 0 ? "" : " · pronto"}</p>
+          ))}
+        </nav>
+        <div className="mt-auto rounded-xl bg-white/5 p-3 text-xs text-white/85 ring-1 ring-white/10">
+          <p className="font-bold text-white">Modo simulado</p>
+          <p className="mt-1">Valores ficticios. Sin cargos reales. Conecta Supabase para producción.</p>
+        </div>
+        <button
+          onClick={() => { logoutLocal(); router.push("/"); }}
+          className="mt-3 rounded-xl border border-white/15 py-2 text-sm text-white/90 hover:text-white"
+        >
+          Cerrar sesión
+        </button>
+      </aside>
+
+      {/* Main */}
+      <div className="flex-1">
+        <header className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-5 py-4">
+          <div className="md:hidden flex items-center gap-2">
+            <div className="grid h-8 w-8 place-items-center rounded-lg bg-[#7C3AED] font-black">◈</div>
+            <span className="font-extrabold">Lotus</span>
+          </div>
+          <div>
+            <h1 className="text-lg font-extrabold">Hola, {user.name} 👋</h1>
+            <p className="text-xs text-slate-700">{user.business} · {user.email} · últimos 12 meses simulados</p>
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            <input
+              value={q} onChange={(e) => setQ(e.target.value)}
+              placeholder="Buscar cliente, método…"
+              className="w-52 rounded-xl border border-[#C9C2E8] px-3 py-2 text-sm outline-none focus:border-[#7C3AED]"
+            />
+            <div className="flex rounded-xl bg-slate-100 p-1">
+              {RANGES.map((r) => (
+                <button
+                  key={r.key}
+                  onClick={() => setRange(r.key)}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${range === r.key ? "bg-[#7C3AED] text-white" : "text-slate-700"}`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-6xl space-y-4 p-5">
+          {/* KPIs */}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["Ingresos (aprobados)", cop(summary.inflow), "Recibidas"],
+              ["Enviado / costos", cop(summary.outflow), "Nómina, proveedores"],
+              ["Neto simulado", cop(summary.net), `${num(summary.count)} transacciones`],
+              ["Ticket prom. + aprobación", `${cop(summary.ticket)} · ${pct(summary.approval)}`, "Rango seleccionado"],
+            ].map(([k, v, s]) => (
+              <div key={k as string} className="rounded-2xl bg-white p-4 ring-1 ring-[#D9D3F0] shadow-sm">
+                <p className="text-xs font-semibold text-slate-700">{k}</p>
+                <p className="mt-1 text-xl font-extrabold">{v}</p>
+                <p className="text-xs text-slate-600">{s}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Charts */}
+          <div className="grid gap-4 lg:grid-cols-3">
+            <div className="rounded-2xl bg-white p-4 ring-1 ring-[#D9D3F0] shadow-sm lg:col-span-2">
+              <div className="flex items-center justify-between">
+                <p className="font-bold">Volumen por {range === "dia" ? "hora" : range === "anio" ? "mes" : "día"} · {cop(filtered.filter(t=>t.status==="aprobada"&&t.type==="recibida").reduce((a,t)=>a+t.amount,0))}</p>
+                <span className="rounded-full bg-[#F5F3FF] px-2 py-1 text-xs font-bold text-[#5B21B6]">COP</span>
+              </div>
+              <div className="mt-2 h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={chartData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F7" />
+                    <XAxis dataKey="label" tick={{ fontSize: 11 }} minTickGap={24} />
+                    <YAxis tick={{ fontSize: 11 }} tickFormatter={(v: number) => v >= 1_000_000 ? `${(v/1_000_000).toFixed(1)}M` : `${Math.round(v/1000)}k`} width={52} />
+                    <Tooltip formatter={(v) => [cop(Number(v)), "Total"]} />
+                    <Area type="monotone" dataKey="total" stroke="#7C3AED" strokeWidth={2.5} fill="#7C3AED" fillOpacity={0.18} />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-white p-4 ring-1 ring-[#D9D3F0] shadow-sm">
+              <p className="font-bold">Por método de pago</p>
+              <div className="h-44">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={methods} dataKey="value" nameKey="name" innerRadius={48} outerRadius={72} paddingAngle={2}>
+                      {methods.map((_, i) => (<Cell key={i} fill={COLORS[i % COLORS.length]} />))}
+                    </Pie>
+                    <Tooltip formatter={(v) => [cop(Number(v)), "Total"]} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-2 space-y-1.5">
+                {methods.map((m, i) => (
+                  <div key={m.name} className="flex items-center justify-between text-sm">
+                    <span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: COLORS[i % COLORS.length] }} />{m.name} <span className="text-slate-600">· {m.count}</span></span>
+                    <span className="font-bold">{cop(m.value)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Barras enviadas vs recibidas */}
+          <div className="rounded-2xl bg-white p-4 ring-1 ring-[#D9D3F0] shadow-sm">
+            <p className="font-bold">Recibidas vs enviadas (aprobadas)</p>
+            <div className="mt-2 h-44">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={[
+                  { name: "Recibidas", total: summary.inflow + summary.outflow === 0 ? 0 : summary.inflow },
+                  { name: "Enviadas", total: summary.outflow },
+                  { name: "Neto", total: Math.max(0, summary.net) },
+                ]}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F7" />
+                  <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+                  <YAxis tick={{ fontSize: 11 }} tickFormatter={(v: number) => `${Math.round(v/1000000)}M`} width={44} />
+                  <Tooltip formatter={(v) => [cop(Number(v)), "Total"]} />
+                  <Bar dataKey="total" fill="#7C3AED" radius={[8, 8, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Tabla */}
+          <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-[#D9D3F0] shadow-sm">
+            <div className="flex items-center justify-between p-4">
+              <p className="font-bold">Transacciones · {num(searched.length)} en vista {range}</p>
+              <p className="text-xs text-slate-600">Página {page}/{totalPages}</p>
+            </div>
+            <div className="nice-scroll overflow-x-auto">
+              <table className="w-full min-w-[760px] text-sm">
+                <thead>
+                  <tr className="bg-slate-50 text-left text-xs uppercase text-slate-700">
+                    <th className="px-4 py-2">Fecha</th>
+                    <th className="px-4 py-2">Cliente / concepto</th>
+                    <th className="px-4 py-2">Método</th>
+                    <th className="px-4 py-2">Tipo</th>
+                    <th className="px-4 py-2">Estado</th>
+                    <th className="px-4 py-2 text-right">Monto</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageRows.map((t) => (
+                    <tr key={t.id} className="border-t border-slate-100">
+                      <td className="px-4 py-2.5 text-slate-700">{shortDate(t.date)}</td>
+                      <td className="px-4 py-2.5"><span className="font-semibold">{t.customer}</span><span className="text-slate-600"> · {t.description}</span></td>
+                      <td className="px-4 py-2.5"><span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold">{t.method}</span></td>
+                      <td className="px-4 py-2.5">{t.type === "recibida" ? <span className="text-[#5B21B6] font-bold">+ recibida</span> : <span className="text-slate-600">− enviada</span>}</td>
+                      <td className="px-4 py-2.5">
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${
+                          t.status === "aprobada" ? "bg-[#F5F3FF] text-[#5B21B6]"
+                          : t.status === "pendiente" ? "bg-amber-50 text-amber-700"
+                          : t.status === "reembolso" ? "bg-violet-50 text-violet-700"
+                          : "bg-red-50 text-red-600"
+                        }`}>{t.status}</span>
+                      </td>
+                      <td className={`px-4 py-2.5 text-right font-bold ${t.type === "recibida" ? "text-[#131022]" : "text-slate-700"}`}>
+                        {t.type === "recibida" ? "+" : "−"}{cop(t.amount)}
+                      </td>
+                    </tr>
+                  ))}
+                  {pageRows.length === 0 && (
+                    <tr><td colSpan={6} className="px-4 py-10 text-center text-slate-600">Sin resultados para este filtro.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex items-center justify-between border-t border-slate-100 p-3">
+              <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="rounded-lg border border-[#C9C2E8] px-3 py-1.5 text-sm disabled:opacity-40">← Anterior</button>
+              <Link href="/" className="text-xs text-slate-600 underline">← Volver al inicio</Link>
+              <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="rounded-lg border border-[#C9C2E8] px-3 py-1.5 text-sm disabled:opacity-40">Siguiente →</button>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,110 @@
+# Lotus — Plan de desarrollo por sprints
+
+**24 de noviembre de 2026 · Próximo sprint propuesto: estabilización del MVP simulado**
+
+[Especificación y criterios de aceptación](SPEC.md). Duraciones orientativas en días hábiles para una persona de desarrollo, con revisión de producto al cierre. La disponibilidad del equipo y de los entornos aún está por acordar.
+
+## Punto de partida
+
+| Sprint | Entrega | Estado al revisar el proyecto | Evidencia y seguimiento |
+|---|---|---|---|
+| 0 | Base Next.js, TypeScript, Tailwind y archivos iniciales de Supabase | Implementado. Verificación de build abierta. | TypeScript pasa. La compilación con Turbopack quedó bloqueada al intentar abrir un puerto interno en este entorno. |
+| 1 | Registro, login, credencial demo y guard de sesión local | Implementado en demo. | Las funciones de identidad pasaron una prueba aislada. El acceso en navegador limpio y el cierre de sesión móvil quedan en Sprint 4. Supabase Auth se integra en Sprint 5. |
+| 2 | Transacciones sintéticas y persistencia por cuenta | Implementado en demo. | Dos cuentas de prueba conservaron datasets distintos. Manejo de persistencia fallida en Sprint 4. |
+| 3 | KPIs, tres gráficos, filtros y tabla | Implementado con defectos de consistencia. | Se reprodujo una diferencia entre ingresos y gráfico de área. El código recorta el neto negativo en barras. Corregir en Sprint 4. |
+| 4 | Estabilización y cierre de demo | Listo para iniciar. | Revisión y documentación realizadas. Quedan correcciones, recorrido manual y aprobación de entrega. |
+| 5 | Beta con Supabase | Planificado, después del Sprint 4. | Cliente inicial, plantilla de entorno y SQL presentes. Falta integrar y verificar el flujo remoto. |
+| 6 | Cobro COP de prueba integrado al dashboard | Planificado, después del Sprint 5. | Requiere credenciales sandbox y contrato del proveedor confirmado. |
+| 7+ | Validación comercial y expansión | Backlog de producto. | Decidir secuencia con resultados del piloto. |
+
+### Comprobaciones de esta revisión
+
+| Comprobación | Resultado |
+|---|---|
+| `./node_modules/.bin/tsc --noEmit --incremental false` | Pasa en el workspace con tipos de ruta generados. |
+| `npm run lint` | Falla con dos errores `react-hooks/set-state-in-effect` en `src/app/dashboard/page.tsx`, en la inicialización de sesión/datos y al reiniciar la paginación. |
+| `npm run build` | Turbopack se detuvo al intentar abrir un puerto interno con el loader de CSS. Compilación de producción pendiente de comprobar en un entorno compatible. |
+| Ejecución aislada de `demo.ts` con almacenamiento en memoria | Correo normalizado, dos datasets distintos y persistentes, login con mayúsculas, detección de correo inexistente y cierre de sesión pasan. El gráfico de área no coincide con Ingresos en los cuatro rangos del dataset de prueba. |
+| Informe ejecutivo | Abre y permite leer sus tres páginas. Sirve como contexto histórico del plan. |
+
+## Cómo se trabaja cada sprint
+
+1. **Planificar.** Producto confirma el objetivo del sprint y la aceptación. Desarrollo estima las tareas vinculadas a la spec. QA puede ser una segunda persona del equipo. Los responsables se asignan al iniciar cada sprint.
+2. **Construir.** Priorizar un flujo demostrable. Cubrir con pruebas reproducibles las fórmulas, los límites temporales, el aislamiento y los reintentos cuando cambien.
+3. **Demostrar.** Ejecutar los criterios de la spec y hacer un recorrido breve del flujo. Registrar comandos, entorno, resultado, evidencia y responsable de pendientes.
+4. **Cerrar.** Producto acepta el incremento con evidencia. El equipo anota qué funcionó, qué bloqueó la entrega y qué ajustará. Los criterios pendientes se trasladan como tareas con estado explícito.
+
+**Definición de terminado.** Requisitos y pruebas del sprint enlazados. `npm run lint`, comprobación de TypeScript y `npm run build` pasan en un entorno compatible. Se prueba el flujo principal y su caso de error, se actualizan los comandos o configuración documentada si cambiaron y se registra cómo recuperar la entrega previa cuando el cambio afecte datos o entornos. Si falla un criterio obligatorio, el sprint queda abierto.
+
+## Sprint 4 · Estabilizar y cerrar el MVP simulado
+
+**Objetivo.** Entregar una demo cuyo gráfico reconcilie con los KPIs y cuyo acceso sea usable en móvil y escritorio. **Estimación.** 3–5 días.
+
+| Orden | Tarea | Requisitos | Validación de cierre |
+|---|---|---|---|
+| 1 | Unificar el corte temporal y usar las mismas transacciones en KPIs, área, donut, barras y tabla. Corregir buckets y mostrar neto negativo. | A-06 | QA-02, QA-03 y caso de neto negativo de QA-04. |
+| 2 | Hacer determinista la creación de la cuenta demo en el primer acceso y corregir el manejo de estado del dashboard. Manejar fallos de persistencia preservando cuentas y datasets anteriores. | A-02 a A-05, A-07 | QA-01, QA-05 y `npm run lint`. |
+| 3 | Resolver logout móvil, nombres accesibles y layout estrecho. Ajustar landing y auth para describir lo que se puede probar hoy. | A-01, A-04, A-08 | Probar los CTA, teclado y una vista de 360 px. |
+| 4 | Validar los casos QA-01 a QA-06, medir rendimiento y documentar en el README cómo iniciar Lotus, sus rutas y el modo local. | A-01 a A-08 | Registrar resultados, entorno y p95. Ejecutar los comandos de cierre y comprobar que el PDF se puede abrir. |
+
+**Demo de cierre.** Abrir un navegador limpio, usar la credencial demo, registrar una segunda cuenta, recorrer los cuatro rangos mostrando la conciliación del área con el KPI, filtrar la tabla y cerrar sesión desde móvil. La salida es el MVP simulado listo para mostrar al equipo. Si hay revisión de usuarios, reportar el resultado de la tarea de lectura de neto descrita en la spec.
+
+## Sprint 5 · Beta con identidad y persistencia en Supabase
+
+**Objetivo.** Una misma cuenta recupera sus datos en dos navegadores con aislamiento comprobado. **Estimación.** 4–5 días desde que el entorno esté disponible. **Entrada.** Sprint 4 cerrado y entorno de pruebas Supabase asignado con credenciales públicas para el cliente.
+
+| Orden | Tarea | Requisitos | Validación de cierre |
+|---|---|---|---|
+| 1 | Versionar el esquema aplicable y definir selección explícita del entorno. Revisar políticas y permisos para lectura propia y escritura de transacciones desde servidor. | B-01, B-03 | Aplicar migraciones en pruebas. Verificar perfiles propios, accesos cruzados, acceso anónimo y ausencia de credenciales privilegiadas en el cliente. |
+| 2 | Integrar registro, login y logout con Supabase Auth. Verificar sesión al solicitar datos y controlar los estados de carga y error. Mantener el flujo local en su entorno. | B-01, B-03 | Mismo usuario en dos navegadores, sesión expirada o cerrada, acceso directo a la ruta y beta mal configurada. Probar demo local por separado. |
+| 3 | Aprovisionar perfil y dataset sintético de forma repetible y consultar Postgres mediante el mismo contrato de métricas del MVP. | B-02, B-04 | Repetir alta concurrente y simular fallo parcial. Comprobar un único dataset, identidad correcta y agregación completa de 3.000 filas. |
+| 4 | Publicar un entorno compartido de prueba en la infraestructura acordada y documentar configuración, migración y recuperación. | B-01 a B-04 | Repetir QA-02 a QA-04 sobre datos de prueba y recorrer el flujo con cuentas A, B y una sesión anónima. |
+
+**Demo de cierre.** Una cuenta se autentica en dos navegadores y ve las mismas cifras. Una segunda cuenta consulta solo sus propios datos. Se demuestra que el comercio no puede modificar sus movimientos de pago desde el cliente.
+
+## Sprint 6 · Cobro COP en sandbox
+
+**Objetivo.** Crear un enlace de pago de prueba y ver el resultado confirmado en el dashboard. **Estimación.** 4–5 días una vez validado el contrato del proveedor. **Entrada.** Sprint 5 cerrado, ambiente sandbox disponible y flujo inicial elegido. Se propone Wompi con el primer método disponible para pruebas y enlace compartible.
+
+| Orden | Tarea | Requisitos | Validación de cierre |
+|---|---|---|---|
+| 1 | Registrar contrato del proveedor y modelar cobro, referencia única, pertenencia al comercio, entorno y estados. Elegir un método de pago de prueba. | B-05, B-06 | El contrato cubre unidades monetarias, verificación de eventos, transiciones válidas e identificadores para evitar duplicados. |
+| 2 | Crear el cobro en el servidor y abrir el checkout alojado del entorno de pruebas. | B-05 | Probar monto válido, monto inválido, sesión ausente y enlace compartible con etiqueta sandbox. |
+| 3 | Recibir y verificar los eventos del proveedor. Aplicar actualización y proyección idempotentes, con registros de procesamiento que permitan seguimiento por referencia. | B-06, B-07 | Probar eventos aprobado, fallido, repetido, concurrente, fuera de orden, inválido y con monto o referencia no coincidente. Simular un fallo parcial y reintentar. |
+| 4 | Mostrar el pago confirmado en el dashboard y demostrar el circuito completo con dos comercios. | B-07 | Un pago aprobado produce una sola fila visible al comercio correcto. La referencia permite seguir el caso desde creación hasta tablero. |
+
+**Demo de cierre.** Un comercio crea y comparte un enlace COP de prueba, completa el checkout y encuentra la transacción una sola vez en el tablero tras recibir el evento. Los métodos adicionales quedan sujetos a disponibilidad y a una entrega trazable.
+
+## Backlog después de la beta
+
+| Candidato | Resultado para validar | Dependencia |
+|---|---|---|
+| Conciliación y neto explicado | Mostrar bruto, comisiones, ajustes y neto estimado con datos de prueba y reglas acordadas. | Datos de liquidación de ejemplo y validación de supuestos con el responsable contable. Se propone como primer candidato porque responde a la hipótesis central de Lotus. |
+| Más canales, links y API | Añadir otro riel de pago, QR o acceso por API según evidencia de uso. | Elegir la siguiente integración con resultados de la beta y contrato del proveedor. |
+| USD/FX | Probar un flujo internacional simulado que muestre moneda original, conversión y monto esperado. | Elegir proveedor y modelo operativo a partir de demanda validada. |
+| DIAN y facturación | Validar emisión y seguimiento en pruebas con un proveedor elegido. | Reglas del proceso y responsable contable confirmados. |
+| Payouts y operación comercial | Definir flujo, conciliación y criterios de lanzamiento para fondos reales. | Revisión especializada, aprobación de producto y autorización de lanzamiento. |
+
+## Arranque y registro de evidencia
+
+Desde la raíz de Lotus, con Node.js 22 LTS. La versión de Supabase del lockfile requiere Node.js 22 o superior.
+
+```bash
+npm ci
+npm run dev
+```
+
+Abrir `http://localhost:3000`. Para el modo local se usan las credenciales públicas de demo publicadas en la [spec](SPEC.md). Registrar una segunda cuenta de prueba con correo y contraseña ficticios.
+
+```bash
+npm run lint
+npx --no-install next typegen
+npx --no-install tsc --noEmit --incremental false
+npm run build
+```
+
+| Requisito o caso | Validación | Resultado | Evidencia y entorno | Pendiente y responsable |
+|---|---|---|---|---|
+| A-06 / QA-03 | Dataset con fechas al borde de cada rango | Pendiente de Sprint 4 | Adjuntar datos de prueba y comparación de totales | Asignar al planificar |
+
+**Orden de ejecución propuesto.** Terminar la demo local, conectar Supabase en un entorno de pruebas y después integrar el cobro COP en sandbox. Producto confirma duración, responsables y proveedor al preparar cada sprint.
