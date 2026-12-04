@@ -58,7 +58,7 @@ export default function LoginForm({ confirmError }: { confirmError: boolean }) {
             <p className="mt-1 text-sm text-slate-700">Ingresa para ver tu dashboard.</p>
 
             <div className="mt-6 space-y-4">
-              <AuthField label="Correo" name="email" type="email" autoComplete="email" required placeholder="tu@empresa.co" />
+              <AuthField label="Correo" name="email" type="email" autoComplete="email" required defaultValue={state.values?.email} placeholder="tu@empresa.co" />
               <AuthField label="Contraseña" name="password" type="password" autoComplete="current-password" required placeholder="••••••••" />
             </div>
 

@@ -60,19 +60,21 @@ export async function signUpAction(_prev: AuthState, form: FormData): Promise<Au
 }
 
 export async function signInAction(_prev: AuthState, form: FormData): Promise<AuthState> {
-  const email = normalizeEmail(String(form.get("email") ?? ""));
+  const rawEmail = String(form.get("email") ?? "").slice(0, 254);
+  const values = { email: rawEmail };
+  const email = normalizeEmail(rawEmail);
   const password = String(form.get("password") ?? "");
-  if (!email || !password || password.length > 256) return { error: "Correo o contraseña incorrectos." };
+  if (!email || !password || password.length > 256) return { values, error: "Correo o contraseña incorrectos." };
 
   const supabase = await getSupabaseServer();
-  if (!supabase) return { error: NOT_CONFIGURED };
+  if (!supabase) return { values, error: NOT_CONFIGURED };
 
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
     if (error.code === "email_not_confirmed")
-      return { error: "Confirma tu correo para entrar. Te enviamos un enlace al registrarte." };
-    if (error.status === 429) return { error: "Demasiados intentos. Espera unos minutos." };
-    return { error: "Correo o contraseña incorrectos." };
+      return { values, error: "Confirma tu correo para entrar. Te enviamos un enlace al registrarte." };
+    if (error.status === 429) return { values, error: "Demasiados intentos. Espera unos minutos." };
+    return { values, error: "Correo o contraseña incorrectos." };
   }
   redirect("/dashboard");
 }
