@@ -10,10 +10,12 @@ import {
   BarChart, Bar, PieChart, Pie, Cell,
 } from "recharts";
 import {
-  DemoUser, Transaction, RangeKey,
+  Transaction, RangeKey,
   getSessionUser, logoutLocal, loadTransactions,
   filterByRange, summarize, groupForChart, byMethod,
 } from "@/lib/demo";
+import { getSupabaseBrowser } from "@/lib/supabaseClient";
+import { signOutAction } from "@/app/auth/actions";
 import { cop, num, pct, shortDate } from "@/lib/format";
 
 const RANGES: { key: RangeKey; label: string }[] = [
@@ -23,11 +25,19 @@ const RANGES: { key: RangeKey; label: string }[] = [
   { key: "anio", label: "Año" },
 ];
 
+interface SessionInfo {
+  name: string;
+  business: string;
+  email: string;
+  /** true = cuenta demo local con datos ficticios; false = cuenta real de Supabase (empieza vacía). */
+  demo: boolean;
+}
+
 const COLORS = ["#7C3AED", "#A78BFA", "#4C1D95", "#FFB020", "#38BDF8"];
 
 export default function DashboardPage() {
   const router = useRouter();
-  const [user, setUser] = useState<DemoUser | null>(null);
+  const [user, setUser] = useState<SessionInfo | null>(null);
   const [txs, setTxs] = useState<Transaction[]>([]);
   const [range, setRange] = useState<RangeKey>("mes");
   const [q, setQ] = useState("");
@@ -35,13 +45,41 @@ export default function DashboardPage() {
   const perPage = 12;
 
   useEffect(() => {
-    const u = getSessionUser();
-    if (!u) { router.push("/login"); return; }
-    setUser(u);
-    setTxs(loadTransactions(u.id));
+    let cancelled = false;
+    (async () => {
+      // 1) Sesión real de Supabase (se valida contra el servidor de Auth, no solo la cookie).
+      const sb = getSupabaseBrowser();
+      if (sb) {
+        const { data } = await sb.auth.getUser();
+        if (cancelled) return;
+        if (data.user) {
+          const { data: p } = await sb
+            .from("profiles")
+            .select("first_name, business_name, email")
+            .eq("id", data.user.id)
+            .maybeSingle();
+          if (cancelled) return;
+          setUser({
+            name: p?.first_name ?? "",
+            business: p?.business_name || "Mi negocio",
+            email: p?.email ?? data.user.email ?? "",
+            demo: false,
+          });
+          setTxs([]); // cuentas nuevas: sin movimientos ni datos sintéticos
+          return;
+        }
+      }
+      // 2) Cuenta demo local, solo si se pidió explícitamente desde el login.
+      const u = getSessionUser();
+      if (!u) { router.push("/login"); return; }
+      setUser({ name: u.name, business: u.business, email: u.email, demo: true });
+      setTxs(loadTransactions(u.id));
+    })();
+    return () => { cancelled = true; };
   }, [router]);
 
-  useEffect(() => { setPage(1); }, [range, q]);
+  function changeRange(r: RangeKey) { setRange(r); setPage(1); }
+  function changeQuery(v: string) { setQ(v); setPage(1); }
 
   const filtered = useMemo(() => filterByRange(txs, range), [txs, range]);
   const summary = useMemo(() => summarize(filtered), [filtered]);
@@ -83,7 +121,10 @@ export default function DashboardPage() {
           <p className="mt-1">Valores ficticios. Sin cargos reales. Conecta Supabase para producción.</p>
         </div>
         <button
-          onClick={() => { logoutLocal(); router.push("/"); }}
+          onClick={async () => {
+            if (user.demo) { logoutLocal(); router.push("/"); return; }
+            await signOutAction();
+          }}
           className="mt-3 rounded-xl border border-white/15 py-2 text-sm text-white/90 hover:text-white"
         >
           Cerrar sesión
@@ -98,12 +139,12 @@ export default function DashboardPage() {
             <span className="font-extrabold">Lotus</span>
           </div>
           <div>
-            <h1 className="text-lg font-extrabold">Hola, {user.name} 👋</h1>
-            <p className="text-xs text-slate-700">{user.business} · {user.email} · últimos 12 meses simulados</p>
+            <h1 className="text-lg font-extrabold">Hola{user.name ? `, ${user.name}` : ""} 👋</h1>
+            <p className="text-xs text-slate-700">{user.business} · {user.email} · {user.demo ? "últimos 12 meses simulados" : "cuenta nueva, sin movimientos todavía"}</p>
           </div>
           <div className="ml-auto flex items-center gap-2">
             <input
-              value={q} onChange={(e) => setQ(e.target.value)}
+              value={q} onChange={(e) => changeQuery(e.target.value)}
               placeholder="Buscar cliente, método…"
               className="w-52 rounded-xl border border-[#C9C2E8] px-3 py-2 text-sm outline-none focus:border-[#7C3AED]"
             />
@@ -111,7 +152,7 @@ export default function DashboardPage() {
               {RANGES.map((r) => (
                 <button
                   key={r.key}
-                  onClick={() => setRange(r.key)}
+                  onClick={() => changeRange(r.key)}
                   className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${range === r.key ? "bg-[#7C3AED] text-white" : "text-slate-700"}`}
                 >
                   {r.label}
