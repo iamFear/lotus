@@ -1,0 +1,6 @@
+{
+  "name": "cache-caliente",
+  "version": "0.3.0",
+  "description": "Cuenta regresiva del caché de prompt de la sesión y botón para mantenerlo caliente mientras no estás",
+  "types": "./types/index.d.ts"
+}
