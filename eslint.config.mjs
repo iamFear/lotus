@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Mods de Claude Code (tienen su propio tsconfig y API).
+    "mods/**",
   ]),
 ]);
 
