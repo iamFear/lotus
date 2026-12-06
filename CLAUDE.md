@@ -38,7 +38,7 @@ src/app/dashboard/page.tsx  dashboard (client): KPIs, área, donut, barras, tabl
 src/lib/demo.ts             auth local, seed determinista por email (mulberry32), filterByRange, summarize, groupForChart, byMethod
 src/lib/format.ts           cop(), num(), pct(), shortDate() en es-CO
 src/lib/supabaseClient.ts   getSupabaseBrowser() + isSupabaseConfigured
-supabase/schema.sql         profiles + transactions + RLS
+supabase/migrations/        esquema versionado (perfiles, movimientos, links, suscripciones, cobros) + RLS; schema.sql es histórico
 ```
 
 Claves de `localStorage`: `lotus_users_v1`, `lotus_session_v1`, `lotus_tx_<id>_v1`.

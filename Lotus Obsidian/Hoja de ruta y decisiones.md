@@ -3,7 +3,7 @@ title: Hoja de ruta y decisiones
 tags:
   - lotus
   - roadmap
-revisado: 2026-12-04
+revisado: 2026-12-06
 ---
 
 # Hoja de ruta y decisiones
@@ -44,3 +44,11 @@ Daniel confirmó estas decisiones. Prevalecen sobre lo que digan los documentos 
 - **Salida a producción.** Revisar el modelo de recaudo y transferencias, confirmar el alcance y obtener aprobación explícita antes de procesar fondos reales.
 
 El backlog histórico incluye conciliación, más canales, QR o API comercial, USD/FX, DIAN y automatización de payouts. El borrador de suscripciones sitúa esas extensiones después del circuito de prueba. Consulta [[Estado actual]], [[Supabase y entornos]] y [[Suscripciones con Mercado Pago]].
+
+## Actualización del 6 de diciembre
+
+- **Links de suscripción con pasarela simulada (B-08 a B-15)** implementados como etapa B1.5, antes de B2. Ver [[Capa de pagos]] y el Sprint 5.5 de `docs/SPRINTS.md`.
+- **Discrepancia por resolver:** el 4 dic se decidió Wompi sandbox; el encargo del 6 dic habla de Mercado Pago como pasarela final. La capa de pagos es agnóstica; Daniel debe confirmar cuál adaptador se escribe primero.
+- **Tarifa:** el mock usa 4,49 % + $1.200 por cuota (modalidad de recaudo en cuenta de Lotus, ver [[Comisión por transacción]]). La modalidad de cuenta propia (1,5 % + $300) no está implementada.
+- **Siguiente:** definir `SUPABASE_SERVICE_ROLE_KEY` (la migración ya está aplicada desde el 6 dic), prueba de punta a punta en el dominio desplegado, límite de tasa/captcha en el checkout público, tarea programada de cobros, webhook y adaptador real, QR.
+

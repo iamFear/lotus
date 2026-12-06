@@ -39,6 +39,6 @@ Las rutas de la tabla se interpretan desde la raíz de Lotus, un nivel por encim
 | `Lotus-Informe-Ejecutivo-para-equipo.pdf` y `scripts/generar_informe.py` | Contexto histórico de mercado, segmentos y plan original. Sus cifras de mercado y tarifas no se verificaron en esta revisión. |
 | `docs/BUSINESS-MODEL.md` | Hipótesis freemium, comisiones y objetivos comerciales. |
 | `docs/DESIGN-SYSTEM.md`, `docs/TECH-STACK.md`, `CLAUDE.md` | Guías de trabajo y contexto. Las menciones de Next.js 14 y la variante navy/emerald corresponden a versiones históricas. |
-| `package.json`, `package-lock.json`, `src/`, `supabase/schema.sql` | Dependencias y comportamiento observado. El README actual conserva texto del inicio de Next.js. |
+| `package.json`, `package-lock.json`, `src/`, `supabase/migrations/` | Dependencias y comportamiento observado. El README actual conserva texto del inicio de Next.js. |
 
 Volver a [[Inicio]] o revisar la evidencia resumida en [[Estado actual]].

@@ -1,7 +1,5 @@
 "use client";
 
-export const dynamic = "force-dynamic";
-
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,13 +9,14 @@ import {
 } from "recharts";
 import {
   Transaction, RangeKey,
-  getSessionUser, logoutLocal, loadTransactions,
+  getSessionUser, logoutLocal, loadDemoTransactions,
 } from "@/lib/demo";
 import { filterByRange, summarize, groupForChart, byMethod } from "@/lib/metrics";
 import { loadRemoteTransactions } from "@/lib/transactions";
 import { getSupabaseBrowser } from "@/lib/supabaseClient";
 import { signOutAction } from "@/app/auth/actions";
 import { cop, num, pct, shortDate } from "@/lib/format";
+import { MobileNav, Sidebar } from "@/components/dashboard/Sidebar";
 
 const RANGES: { key: RangeKey; label: string }[] = [
   { key: "dia", label: "Día" },
@@ -83,7 +82,7 @@ export default function DashboardPage() {
       const u = getSessionUser();
       if (!u) { router.push("/login"); return; }
       setUser({ name: u.name, business: u.business, email: u.email, demo: true });
-      setTxs(loadTransactions(u.id));
+      setTxs(loadDemoTransactions(u)); // se regenera si quedó viejo (A-05)
       setLoading(false);
     })();
     return () => { cancelled = true; };
@@ -105,9 +104,9 @@ export default function DashboardPage() {
 
   const searched = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const base = [...filtered].sort((a, b) => +new Date(b.date) - +new Date(a.date));
-    if (!s) return base;
-    return base.filter((t) =>
+    // `txs` ya viene ordenado (más reciente primero) desde la carga: no se reordena en cada tecla.
+    if (!s) return filtered;
+    return filtered.filter((t) =>
       [t.customer, t.description, t.method, t.status, String(t.amount)].join(" ").toLowerCase().includes(s)
     );
   }, [filtered, q]);
@@ -119,31 +118,7 @@ export default function DashboardPage() {
 
   return (
     <div className="flex min-h-screen bg-[#ECE9F7] text-[#131022]">
-      {/* Sidebar */}
-      <aside className="hidden w-60 shrink-0 flex-col bg-[#5B21B6] p-5 text-white md:flex">
-        <div className="flex items-center gap-2">
-          <div className="grid h-9 w-9 place-items-center rounded-xl bg-white text-xl font-black text-[#7C3AED]">◈</div>
-          <div>
-            <p className="font-extrabold leading-none">Lotus</p>
-            <p className="text-xs text-white/50">{user.business}</p>
-          </div>
-        </div>
-        <nav className="mt-8 space-y-1 text-sm">
-          {["Resumen", "Pagos", "Links de pago", "Clientes", "Payouts", "Ajustes"].map((item, i) => (
-            <p key={item} className={`rounded-lg px-3 py-2 ${i === 0 ? "bg-white/10 font-bold" : "text-white/85 hover:bg-white/5"}`}>{item}{i === 0 ? "" : " · pronto"}</p>
-          ))}
-        </nav>
-        <div className="mt-auto rounded-xl bg-white/5 p-3 text-xs text-white/85 ring-1 ring-white/10">
-          <p className="font-bold text-white">{user.demo ? "Modo simulado" : "Beta"}</p>
-          <p className="mt-1">{user.demo ? "Valores ficticios. Sin cargos reales." : "Cuenta real. Aún sin cobros ni cargos reales."}</p>
-        </div>
-        <button
-          onClick={logout}
-          className="mt-3 rounded-xl border border-white/15 py-2 text-sm text-white/90 hover:text-white"
-        >
-          Cerrar sesión
-        </button>
-      </aside>
+      <Sidebar business={user.business} active="resumen" demo={user.demo} onLogout={logout} />
 
       {/* Main */}
       <div className="min-w-0 flex-1">
@@ -162,7 +137,7 @@ export default function DashboardPage() {
           </div>
           <div>
             <h1 className="text-lg font-extrabold">Hola{user.name ? `, ${user.name}` : ""} 👋</h1>
-            <p className="text-xs text-slate-700">{user.business} · {user.email} · {user.demo ? "últimos 12 meses simulados" : loading ? "cargando…" : txs.length ? `${num(txs.length)} movimientos` : "cuenta nueva, sin movimientos todavía"}</p>
+            <p className="text-xs text-slate-700">{user.business} · {user.email} · {user.demo ? "últimos 12 meses simulados" : loading ? "cargando…" : txs.length ? `${num(txs.length)} movimientos (12 meses)` : "cuenta nueva, sin movimientos todavía"}</p>
           </div>
           <div className="flex w-full flex-wrap items-center gap-2 md:ml-auto md:w-auto">
             <input
@@ -185,6 +160,8 @@ export default function DashboardPage() {
             </div>
           </div>
         </header>
+
+        <MobileNav active="resumen" demo={user.demo} />
 
         <main className="mx-auto max-w-6xl space-y-4 p-5">
           {loading && <p role="status" className="rounded-xl bg-[#F5F3FF] p-3 text-sm text-[#5B21B6]">Cargando movimientos…</p>}
@@ -297,7 +274,7 @@ export default function DashboardPage() {
                   {pageRows.map((t) => (
                     <tr key={t.id} className="border-t border-slate-100">
                       <td className="px-4 py-2.5 text-slate-700">{shortDate(t.date)}</td>
-                      <td className="px-4 py-2.5"><span className="font-semibold">{t.customer}</span><span className="text-slate-600"> · {t.description}</span></td>
+                      <td className="px-4 py-2.5"><span className="font-semibold">{t.customer}</span><span className="text-slate-600"> · {t.description}</span>{t.source === "mock" && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800">prueba</span>}</td>
                       <td className="px-4 py-2.5"><span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold">{t.method}</span></td>
                       <td className="px-4 py-2.5">{t.type === "recibida" ? <span className="text-[#5B21B6] font-bold">+ recibida</span> : <span className="text-slate-600">− enviada</span>}</td>
                       <td className="px-4 py-2.5">

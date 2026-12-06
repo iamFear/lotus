@@ -5,7 +5,7 @@ aliases:
 tags:
   - lotus
   - indice
-revisado: 2026-12-04
+revisado: 2026-12-06
 ---
 
 # Lotus
@@ -22,10 +22,13 @@ Lotus busca que negocios colombianos puedan cobrar y entender cuánto reciben en
 | Recorrer las rutas y entender dónde se guardan los datos | [[Arquitectura de la demo]] |
 | Trabajar sobre el dashboard y validar sus cifras | [[Métricas y QA]] |
 | Diseñar la beta de identidad y persistencia | [[Supabase y entornos]] |
+| Ver la capa de pagos, los links de suscripción y cómo enchufar la pasarela real | [[Capa de pagos]] |
 | Entender cómo se guardan las tarjetas y se cobra cada cuota (Wompi) | [[Guardado de tarjetas con Wompi]] |
 | Ver el diseño anterior con Mercado Pago (histórico) | [[Suscripciones con Mercado Pago]] |
 | Decidir cuánto cobra Lotus por cuota | [[Comisión por transacción]] |
 | Alinear el siguiente trabajo y decidir qué falta | [[Hoja de ruta y decisiones]] |
 | Arrancar en local y volver a los documentos originales | [[Operación local y fuentes]] |
+| Revisar hallazgos de la última revisión de código (main, 6 dic) y sus pendientes | [[2026-12-06 Revisión de código]] |
+| Ver la revisión anterior (main, 5 dic) | [[2026-12-05 Revisión de código main]] |
 
 Mantener los requisitos y criterios en `docs/SPEC.md` y la evidencia de entrega en `docs/SPRINTS.md`. Actualizar este mapa cuando cambien el estado o las decisiones.

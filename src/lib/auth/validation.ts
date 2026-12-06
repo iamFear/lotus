@@ -1,5 +1,5 @@
 // Validación de datos de cuenta. Se usa en el servidor (autoridad) y en el cliente (ayuda).
-// La base de datos repite estas reglas como restricciones (supabase/schema.sql).
+// La base de datos repite estas reglas como restricciones (supabase/migrations/).
 
 export interface RegisterInput {
   firstName: string;
