@@ -143,17 +143,23 @@ const CONCEPTS = [
   "Checkout web", "QR en punto de venta", "Suscripción", "Anticipo 50%",
 ];
 
-export function seedTransactionsFor(user: DemoUser): Transaction[] {
+// Colombia es UTC−5 todo el año. El seed usa el calendario de Bogotá, no la zona del navegador.
+const BOGOTA_OFFSET_MS = 5 * 3_600_000;
+// Si el movimiento más reciente guardado es más viejo que esto, el dataset demo se regenera.
+const DEMO_MAX_AGE_MS = 36 * 3_600_000;
+
+export function seedTransactionsFor(user: DemoUser, now: Date = new Date()): Transaction[] {
   const rand = mulberry32(hashEmail(user.email));
   const txs: Transaction[] = [];
-  const today = new Date();
-  today.setHours(12, 0, 0, 0);
+  // `today` lleva en sus campos UTC la fecha de pared de Bogotá (se lee con getUTC*).
+  const today = new Date(now.getTime() - BOGOTA_OFFSET_MS);
+  today.setUTCHours(12, 0, 0, 0);
   let n = 0;
   for (let d = 364; d >= 0; d--) {
     const date = new Date(today);
-    date.setDate(date.getDate() - d);
-    const month = date.getMonth(); // 0-11
-    const dow = date.getDay();
+    date.setUTCDate(date.getUTCDate() - d);
+    const month = date.getUTCMonth(); // 0-11
+    const dow = date.getUTCDay();
     // estacionalidad: dic + nov alto, ene bajo, finde hotelero alto
     let base = 3 + Math.floor(rand() * 4);
     if (month === 11) base += 3;
@@ -177,7 +183,7 @@ export function seedTransactionsFor(user: DemoUser): Transaction[] {
       const hh = 8 + Math.floor(rand() * 13);
       const mm = Math.floor(rand() * 60);
       const dt = new Date(date);
-      dt.setHours(hh, mm, 0, 0);
+      dt.setUTCHours(hh + 5, mm, 0, 0); // hh:mm en Bogotá = hh+5 en UTC (instante real)
       txs.push({
         id: `tx_${user.id.slice(2, 6)}_${n++}`,
         date: dt.toISOString(),
@@ -204,4 +210,17 @@ export function loadTransactions(userId: string): Transaction[] {
     if (raw) return JSON.parse(raw);
   } catch {}
   return [];
+}
+
+/** true si el dataset no llega hasta (casi) hoy: sin regenerarlo, Día y Semana quedarían vacíos. */
+export function isStale(txs: Transaction[], now: Date = new Date()): boolean {
+  if (txs.length === 0) return true;
+  const newest = txs.reduce((max, t) => Math.max(max, Date.parse(t.date) || 0), 0);
+  return newest < now.getTime() - DEMO_MAX_AGE_MS;
+}
+
+/** Movimientos de la cuenta demo, regenerados (deterministas por correo) si quedaron viejos. */
+export function loadDemoTransactions(user: DemoUser, now: Date = new Date()): Transaction[] {
+  const txs = loadTransactions(user.id);
+  return isStale(txs, now) ? seedTransactionsFor(user, now) : txs;
 }

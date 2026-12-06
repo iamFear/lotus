@@ -9,7 +9,7 @@ import {
 } from "recharts";
 import {
   Transaction, RangeKey,
-  getSessionUser, logoutLocal, loadTransactions,
+  getSessionUser, logoutLocal, loadDemoTransactions,
 } from "@/lib/demo";
 import { filterByRange, summarize, groupForChart, byMethod } from "@/lib/metrics";
 import { loadRemoteTransactions } from "@/lib/transactions";
@@ -82,7 +82,7 @@ export default function DashboardPage() {
       const u = getSessionUser();
       if (!u) { router.push("/login"); return; }
       setUser({ name: u.name, business: u.business, email: u.email, demo: true });
-      setTxs(loadTransactions(u.id));
+      setTxs(loadDemoTransactions(u)); // se regenera si quedó viejo (A-05)
       setLoading(false);
     })();
     return () => { cancelled = true; };
@@ -104,9 +104,9 @@ export default function DashboardPage() {
 
   const searched = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const base = [...filtered].sort((a, b) => +new Date(b.date) - +new Date(a.date));
-    if (!s) return base;
-    return base.filter((t) =>
+    // `txs` ya viene ordenado (más reciente primero) desde la carga: no se reordena en cada tecla.
+    if (!s) return filtered;
+    return filtered.filter((t) =>
       [t.customer, t.description, t.method, t.status, String(t.amount)].join(" ").toLowerCase().includes(s)
     );
   }, [filtered, q]);
