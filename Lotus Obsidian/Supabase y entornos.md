@@ -84,7 +84,7 @@ Corregido: redirección abierta en `/auth/callback` (`next` con tabulador o `/a/
 
 ## Migraciones versionadas y tablas de links (6 dic 2026)
 
-- `supabase/migrations/` es la fuente de verdad: `20261204162640_auth_profiles_transactions_rls.sql` y `20261204163246_profiles_name_checks_and_email_sync.sql` (copias fieles de lo aplicado en la base) y `20261206120000_payment_links_subscriptions.sql` (nueva, **sin aplicar**). `supabase/schema.sql` es solo histórico.
+- `supabase/migrations/` es la fuente de verdad: `20261204162640_auth_profiles_transactions_rls.sql` y `20261204163246_profiles_name_checks_and_email_sync.sql` (copias fieles de lo aplicado en la base) y `20261206053413_payment_links_subscriptions.sql` (aplicada a la base real el 6 dic 2026 con autorización de Daniel). `supabase/schema.sql` es solo histórico.
 - La nueva migración agrega `payment_links`, `subscriptions`, `charges`, `transactions.source`/`charge_id`/`amount_cop bigint`, la función anónima `get_public_link` y las funciones `lotus_*` solo para `service_role`. Ver [[Capa de pagos]].
 - Se prueba en local con Postgres embebido: `npm run test:sql` (roles de Supabase simulados). No sustituye una prueba en la base real.
 - Variable nueva de servidor: `SUPABASE_SERVICE_ROLE_KEY` (y `PAYMENT_PROVIDER`). Nunca en el cliente.

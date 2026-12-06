@@ -25,7 +25,7 @@ Lotus no habla con ninguna pasarela directamente: todo pasa por la interfaz `Pay
 | `src/lib/payments/tokens.ts` | Token privado de gestión del suscriptor (256 bits; solo se guarda el SHA-256). |
 | `src/lib/checkout/subscribe.ts` | Alta: lee el link desde la base (nunca confía en el navegador), llama al proveedor y registra con `lotus_start_subscription`; si la base falla, cancela en el proveedor (compensación). |
 | `src/lib/checkout/charges.ts` | `chargeNextInstallment` y `cancelSubscriptionById`, que reutilizan el panel y la futura tarea programada. |
-| `supabase/migrations/20261206120000_…sql` | Tablas, RLS y funciones solo-servicio `lotus_start_subscription`, `lotus_apply_charge`, `lotus_cancel_subscription`. |
+| `supabase/migrations/20261206053413_…sql` | Tablas, RLS y funciones solo-servicio `lotus_start_subscription`, `lotus_apply_charge`, `lotus_cancel_subscription`. |
 
 ## Cómo implementar el adaptador de Mercado Pago (o Wompi)
 
@@ -52,4 +52,4 @@ Lotus no habla con ninguna pasarela directamente: todo pasa por la interfaz `Pay
 
 ## Estado de la migración
 
-La migración `20261206120000_payment_links_subscriptions.sql` se probó con Postgres embebido (`npm run test:sql`) pero **no está aplicada a la base real**: la herramienta de Supabase la bloqueó y espera autorización de Daniel. El código tolera que falte la columna `source` (el dashboard sigue funcionando), pero las rutas de links y el checkout requieren las tablas nuevas.
+`20261206053413_payment_links_subscriptions.sql` se probó con Postgres embebido (`npm run test:sql`) y **se aplicó a la base real el 6 dic 2026** con autorización de Daniel (el archivo lleva el sello de versión que le asignó Supabase). Comprobado en vivo: RLS activo en las tres tablas nuevas, `amount_cop` es `bigint`, las 3.000 filas de la cuenta de testing se conservaron, `anon` y `authenticated` no pueden ejecutar las funciones `lotus_*`, `service_role` sí, y `anon` solo ejecuta `get_public_link` (el aviso del linter sobre esa función es intencional: es la lectura pública del link).

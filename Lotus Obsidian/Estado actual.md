@@ -48,7 +48,7 @@ Más detalle en [[Arquitectura de la demo]], [[Métricas y QA]] y [[Hoja de ruta
 
 - **Nuevo (rama `claude/project-thread-0l1idj`):** el comercio crea links de cobro recurrente (valor, frecuencia, número de cobros, total calculado) con vista previa en vivo, los gestiona (pausar, archivar, duplicar, editar texto) y ve sus suscriptores y MRR en `/dashboard/suscriptores`. El suscriptor abre `/p/<slug>`, acepta las condiciones y queda suscrito con cobros **simulados**; gestiona o cancela en `/s/<token>`. Detalle en [[Capa de pagos]].
 - **Sin dinero real ni tarjetas.** Proveedor `mock`; los cobros aprobados aparecen en el dashboard marcados «prueba».
-- **Migraciones versionadas** en `supabase/migrations/` (las 2 ya aplicadas + la nueva). `schema.sql` queda como histórico. **La nueva migración no está aplicada a la base real** (bloqueada, pendiente de Daniel), y falta definir `SUPABASE_SERVICE_ROLE_KEY` en Vercel.
+- **Migraciones versionadas** en `supabase/migrations/` (las 2 ya aplicadas + la nueva). `schema.sql` queda como histórico. **La migración nueva se aplicó a la base real el 6 dic** (con autorización de Daniel). Falta definir `SUPABASE_SERVICE_ROLE_KEY` en Vercel y `.env.local` para que el checkout pueda escribir.
 - **Verificación:** `tsc`, `eslint`, `next build`, `npm test` (18) y `npm run test:sql` pasan. No se probó de punta a punta con la base real (hCaptcha impide el login local).
 - **Zona horaria:** `format.ts` usa `America/Bogota` (pendiente de la revisión de código del 5 dic).
 
