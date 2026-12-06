@@ -1,3 +1,7 @@
+-- HISTÓRICO (6 dic 2026): la fuente de verdad del esquema ahora es supabase/migrations/ (ordenadas por
+-- fecha; son las que se aplican a la base). Este archivo queda como referencia de la primera versión de B1
+-- y NO incluye links, suscripciones ni cobros. No lo ejecutes sobre una base que ya tiene las migraciones.
+--
 -- Lotus · esquema Supabase (etapa B1: Auth + perfiles + movimientos con RLS)
 -- Ejecutar en Supabase > SQL Editor (o como migración). Es idempotente.
 -- La demo local (localStorage) no usa este esquema.

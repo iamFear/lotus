@@ -1,6 +1,6 @@
 # Diseño · Planes de suscripción con tarjeta vía Mercado Pago
 
-**27 de noviembre de 2026 · Estado: borrador para aprobación**
+**27 de noviembre de 2026 · Estado: HISTÓRICO.** El 4 de diciembre de 2026 se eligió Wompi en sandbox y Mercado Pago quedó descartado. Se conserva como referencia del modelo de producto (planes, link público, cuenta receptora única).
 
 ## 1. Intención
 

@@ -8,13 +8,13 @@
 
 | Sprint | Entrega | Estado al revisar el proyecto | Evidencia y seguimiento |
 |---|---|---|---|
-| 0 | Base Next.js, TypeScript, Tailwind y archivos iniciales de Supabase | Implementado. Verificación de build abierta. | TypeScript pasa. La compilación con Turbopack quedó bloqueada al intentar abrir un puerto interno en este entorno. |
+| 0 | Base Next.js, TypeScript, Tailwind y archivos iniciales de Supabase | Implementado. | TypeScript, ESLint y `next build` pasan (verificado de nuevo el 6 dic 2026). |
 | 1 | Registro, login, credencial demo y guard de sesión local | Implementado en demo. | Las funciones de identidad pasaron una prueba aislada. El acceso en navegador limpio y el cierre de sesión móvil quedan en Sprint 4. Supabase Auth se integra en Sprint 5. |
 | 2 | Transacciones sintéticas y persistencia por cuenta | Implementado en demo. | Dos cuentas de prueba conservaron datasets distintos. Manejo de persistencia fallida en Sprint 4. |
 | 3 | KPIs, tres gráficos, filtros y tabla | Implementado con defectos de consistencia. | Se reprodujo una diferencia entre ingresos y gráfico de área. El código recorta el neto negativo en barras. Corregir en Sprint 4. |
 | 4 | Estabilización y cierre de demo | Listo para iniciar. | Revisión y documentación realizadas. Quedan correcciones, recorrido manual y aprobación de entrega. |
-| 5 | Beta con Supabase | Planificado, después del Sprint 4. | Cliente inicial, plantilla de entorno y SQL presentes. Falta integrar y verificar el flujo remoto. |
-| 6 | Cobro COP de prueba integrado al dashboard | Planificado, después del Sprint 5. | Requiere credenciales sandbox y contrato del proveedor confirmado. |
+| 5 | Beta con Supabase | En curso (ver avance abajo). | Auth, RLS, dashboard con Postgres y migraciones versionadas. Faltan las pruebas de dos navegadores y sesión expirada. |
+| 6 | Cobro COP de prueba integrado al dashboard | Planificado, después del Sprint 5. | Proveedor: Wompi sandbox (decisión del 4 dic). Requiere llaves sandbox y el contrato del webhook documentado. |
 | 7+ | Validación comercial y expansión | Backlog de producto. | Decidir secuencia con resultados del piloto. |
 
 ### Comprobaciones de esta revisión
@@ -62,11 +62,13 @@
 
 **Avance (4 dic 2026, rama `claude/project-thread-2apzhu`).** Tareas 1 y 2 hechas en lo esencial: proyecto Supabase `lotus` (`us-east-1`), esquema versionado en `supabase/schema.sql` (perfiles con celular, trigger desde `auth.users`, RLS, privilegios por columna, movimientos solo lectura para el cliente), registro/login/logout con Server Actions, `src/proxy.ts` y callback de confirmación. Evidencia: cuentas A y B y sesión anónima contra la API real (A y B solo ven lo propio, anónimo recibe 401, nadie inserta/edita/borra movimientos, no se puede cambiar `email` ni `id`, celular inválido rechazado, registro por API directa sin celular rechazado); login, logout y redirecciones verificados en navegador; `tsc`, `eslint` (0 errores) y `next build` pasan; `npm audit` 0; Semgrep sin hallazgos relevantes. **Avance (4 dic, tarde).** Defectos de la demo corregidos (área vs KPI, neto negativo, logout en móvil, lint) y dashboard conectado a Postgres: cuenta de testing con 3.000 movimientos (`supabase/seed-test-account.sql`), KPIs de Día, Semana, Mes y Año idénticos a las agregaciones SQL, carga paginada y neto negativo verificado. `npm test` (validación y métricas) pasa. Pendiente: alta con correo real, dos navegadores con la misma cuenta, sesión expirada, y el aprovisionamiento de movimientos desde el servidor (los reales llegan con Wompi, B2).
 
+**Revisión de código (6 dic 2026, rama `claude/code-review-fixes-2026-12-06`).** Migraciones del 4 dic versionadas en `supabase/migrations/` (comparadas contra la base), fechas de la tabla en `America/Bogota`, carga del dashboard limitada a 366 días, dataset demo que se regenera cuando queda viejo (A-05) y documentación alineada con Wompi sandbox. `npm run lint`, `tsc`, `npm test` (7 pruebas, en tres zonas horarias) y `npm run build` pasan. Informe y pendientes en la bóveda: «Revisiones/2026-12-06 Revisión de código».
+
 **Demo de cierre.** Una cuenta se autentica en dos navegadores y ve las mismas cifras. Una segunda cuenta consulta solo sus propios datos. Se demuestra que el comercio no puede modificar sus movimientos de pago desde el cliente.
 
 ## Sprint 6 · Cobro COP en sandbox
 
-**Objetivo.** Crear un enlace de pago de prueba y ver el resultado confirmado en el dashboard. **Estimación.** 4–5 días una vez validado el contrato del proveedor. **Entrada.** Sprint 5 cerrado, ambiente sandbox disponible y flujo inicial elegido. Se propone Wompi con el primer método disponible para pruebas y enlace compartible.
+**Objetivo.** Crear un enlace de pago de prueba y ver el resultado confirmado en el dashboard. **Estimación.** 4–5 días una vez validado el contrato del proveedor. **Entrada.** Sprint 5 cerrado, ambiente sandbox disponible y flujo inicial elegido. Proveedor decidido: Wompi en sandbox, con el primer método disponible para pruebas y enlace compartible.
 
 | Orden | Tarea | Requisitos | Validación de cierre |
 |---|---|---|---|
