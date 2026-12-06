@@ -4,7 +4,7 @@ tags:
   - lotus
   - datos
   - arquitectura
-revisado: 2026-12-04
+revisado: 2026-12-06
 ---
 
 # Supabase y entornos
@@ -81,3 +81,11 @@ Corregido: redirección abierta en `/auth/callback` (`next` con tabulador o `/a/
 - **Variables de entorno** (en Vercel, no en el repo): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` y `NEXT_PUBLIC_SITE_URL`. Todas son públicas por diseño (URL y llave publicable). No hay ninguna llave secreta en Vercel.
 - **Para que el registro por correo funcione en esa URL:** en Supabase > Authentication > URL Configuration, poner como *Site URL* `https://lotus-demo-col.vercel.app` y agregar `https://lotus-demo-col.vercel.app/auth/callback` (y `http://localhost:3000/auth/callback` para local) en *Redirect URLs*. Sin eso Supabase rechaza el enlace de confirmación.
 - **Cuenta de testing:** `testing@lotus-test.invalid` (3.000 movimientos). La contraseña está solo en `.env.local` del Mac de Daniel. Para validar sin registrarse, iniciar sesión con ella. Para quitarla: `delete from auth.users where email = 'testing@lotus-test.invalid';`
+
+## Migraciones versionadas y tablas de links (6 dic 2026)
+
+- `supabase/migrations/` es la fuente de verdad: `20261204162640_auth_profiles_transactions_rls.sql` y `20261204163246_profiles_name_checks_and_email_sync.sql` (copias fieles de lo aplicado en la base) y `20261206120000_payment_links_subscriptions.sql` (nueva, **sin aplicar**). `supabase/schema.sql` es solo histórico.
+- La nueva migración agrega `payment_links`, `subscriptions`, `charges`, `transactions.source`/`charge_id`/`amount_cop bigint`, la función anónima `get_public_link` y las funciones `lotus_*` solo para `service_role`. Ver [[Capa de pagos]].
+- Se prueba en local con Postgres embebido: `npm run test:sql` (roles de Supabase simulados). No sustituye una prueba en la base real.
+- Variable nueva de servidor: `SUPABASE_SERVICE_ROLE_KEY` (y `PAYMENT_PROVIDER`). Nunca en el cliente.
+

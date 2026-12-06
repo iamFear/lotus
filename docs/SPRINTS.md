@@ -64,6 +64,27 @@
 
 **Demo de cierre.** Una cuenta se autentica en dos navegadores y ve las mismas cifras. Una segunda cuenta consulta solo sus propios datos. Se demuestra que el comercio no puede modificar sus movimientos de pago desde el cliente.
 
+## Sprint 5.5 · Links de suscripción con pasarela simulada
+
+**Objetivo.** Que un comercio cree un link de cobro recurrente, un suscriptor lo use y ambos lados lo gestionen, sin dinero real y dejando lista la capa para enchufar la pasarela. **Rama.** `claude/project-thread-0l1idj`. **Requisitos.** B-08 a B-15.
+
+| Tarea | Estado | Evidencia (6 dic 2026, macOS, Node 22, Next 16.4.6) |
+|---|---|---|
+| Migraciones versionadas (`supabase/migrations/`): copia fiel de las 2 ya aplicadas + `20261206120000_payment_links_subscriptions.sql` (links, suscripciones, cobros, RLS, funciones solo-servicio, `get_public_link`, `transactions.amount_cop` a `bigint`, `source`, `charge_id`) | Hecho en el repo. **No aplicada a la base real**: la herramienta de Supabase la bloqueó y requiere autorización de Daniel. | `npm run test:sql` (Postgres embebido con roles de Supabase simulados): privilegios por rol, RLS entre dos comercios, anónimo solo por `get_public_link`, restricciones de datos, idempotencia de `lotus_apply_charge`, cuotas en orden, cancelación idempotente, link pausado rechaza altas. Todo pasa. |
+| Modelo puro de links (condiciones, calendario Bogotá sin deriva, MRR, validación) | Hecho | `npm test`: 18 pruebas, también con `TZ=Asia/Tokyo` y `TZ=America/Bogota`. |
+| Capa de pagos: interfaz `PaymentProvider`, proveedor `mock`, registro por `PAYMENT_PROVIDER`, comisión estimada, tokens de gestión | Hecho | Pruebas de comisión (aritmética entera), tokens (256 bits, solo hash) y mock. |
+| UI del comercio: crear con vista previa en vivo, lista, detalle, editar, pausar/archivar/duplicar, `/dashboard/suscriptores` (MRR, cancelar, simular cobro) y barra lateral/nav móvil compartidas | Hecho | `tsc`, `eslint` y `next build` pasan; revisión visual en escritorio y 360 px con datos ficticios (arnés temporal, eliminado). |
+| Checkout público `/p/<slug>` y autogestión `/s/<token>` | Hecho | Compila y se revisó visualmente. **Sin probar de punta a punta contra la base real** (ver pendientes). |
+| Pendiente zona horaria Bogotá en `format.ts`; `amount_cop` bigint; fallback si falta `source` | Hecho | `scripts/tests/format.test.mts` en tres zonas horarias. |
+
+**Pendientes y riesgos conocidos.**
+1. Aplicar la migración nueva en Supabase (decisión de Daniel) y definir `SUPABASE_SERVICE_ROLE_KEY` en Vercel y `.env.local`.
+2. Prueba de punta a punta autenticada con datos reales: el login local no es posible por el hCaptcha de Supabase Auth; se debe hacer en el dominio desplegado.
+3. Límite de tasa y captcha en el checkout público (hoy cualquiera puede crear suscripciones de prueba en un link activo).
+4. Tarea programada que cobre las cuotas vencidas y webhook del proveedor real; adaptador de Mercado Pago o Wompi.
+5. Vistas SQL de agregación para el panel cuando haya volumen (hoy se agrega en servidor).
+6. QR del link.
+
 ## Sprint 6 · Cobro COP en sandbox
 
 **Objetivo.** Crear un enlace de pago de prueba y ver el resultado confirmado en el dashboard. **Estimación.** 4–5 días una vez validado el contrato del proveedor. **Entrada.** Sprint 5 cerrado, ambiente sandbox disponible y flujo inicial elegido. Se propone Wompi con el primer método disponible para pruebas y enlace compartible.

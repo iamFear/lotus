@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-// @ts-expect-error TS5097: Node (strip-types) exige la extensión .ts en el import
 import { normalizeColombianMobile as m, normalizeEmail as e, validatePassword as p, safeNextPath as n, parseRegister, normalizeCaptchaToken as ct } from "../../src/lib/auth/validation.ts";
 assert.equal(m("300 123 4567"), "+573001234567");
 assert.equal(m("+57 (300) 123-4567"), "+573001234567");

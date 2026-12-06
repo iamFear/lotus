@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
-// @ts-expect-error TS5097: Node (strip-types) exige la extensión .ts en el import
 import { filterByRange, summarize, groupForChart, byMethod } from "../../src/lib/metrics.ts";
-// @ts-expect-error TS5097: Node (strip-types) exige la extensión .ts en el import
 import { seedTransactionsFor, type Transaction, type RangeKey } from "../../src/lib/demo.ts";
 
 const now = new Date();

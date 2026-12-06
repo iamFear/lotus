@@ -18,7 +18,7 @@ Next.js 16.4.6 con App Router, React 19.3.0, TypeScript, Tailwind 4.3.3 con load
 | `/dashboard` | `src/app/dashboard/page.tsx` valida la sesión en el cliente, carga el dataset y calcula gráficos, KPIs y tabla. Cerrar sesión borra la sesión y vuelve a `/`. |
 | Lógica local | `src/lib/demo.ts` implementa identidad, almacenamiento, generación y agregaciones. |
 | Formatos y estilo | `src/lib/format.ts` muestra cifras y fechas en es-CO. `src/app/globals.css` define blanco, morado `#7C3AED`, morado oscuro y lavanda `#ECE9F7`. |
-| Integración futura | `src/lib/supabaseClient.ts` y `supabase/schema.sql` preparan la beta. Véase [[Supabase y entornos]]. |
+| Integración futura | `src/lib/supabaseClient.ts` y `supabase/migrations/` preparan la beta. Véase [[Supabase y entornos]]. |
 
 ## Recorrido de datos
 

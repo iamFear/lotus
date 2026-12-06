@@ -3,7 +3,7 @@ title: Estado actual
 tags:
   - lotus
   - estado
-revisado: 2026-12-04
+revisado: 2026-12-06
 ---
 
 # Estado actual
@@ -43,3 +43,12 @@ Más detalle en [[Arquitectura de la demo]], [[Métricas y QA]] y [[Hoja de ruta
 - **Dashboard con Supabase:** las cuentas reales leen sus movimientos de Postgres (paginado de 1.000 en 1.000 bajo RLS). Las cuentas nuevas empiezan vacías.
 - **Cuenta de testing:** `testing@lotus-test.invalid` con 3.000 movimientos reproducibles (`supabase/seed-test-account.sql`). La contraseña está en `.env.local` (ignorado por git), no en el repositorio. Con ella los KPIs de Día, Semana, Mes y Año coincidieron con las sumas SQL.
 - **Pruebas:** `npm test` ejecuta validación de cuentas y reglas de métricas.
+
+## Actualización del 6 de diciembre: links de suscripción y capa de pagos
+
+- **Nuevo (rama `claude/project-thread-0l1idj`):** el comercio crea links de cobro recurrente (valor, frecuencia, número de cobros, total calculado) con vista previa en vivo, los gestiona (pausar, archivar, duplicar, editar texto) y ve sus suscriptores y MRR en `/dashboard/suscriptores`. El suscriptor abre `/p/<slug>`, acepta las condiciones y queda suscrito con cobros **simulados**; gestiona o cancela en `/s/<token>`. Detalle en [[Capa de pagos]].
+- **Sin dinero real ni tarjetas.** Proveedor `mock`; los cobros aprobados aparecen en el dashboard marcados «prueba».
+- **Migraciones versionadas** en `supabase/migrations/` (las 2 ya aplicadas + la nueva). `schema.sql` queda como histórico. **La nueva migración no está aplicada a la base real** (bloqueada, pendiente de Daniel), y falta definir `SUPABASE_SERVICE_ROLE_KEY` en Vercel.
+- **Verificación:** `tsc`, `eslint`, `next build`, `npm test` (18) y `npm run test:sql` pasan. No se probó de punta a punta con la base real (hCaptcha impide el login local).
+- **Zona horaria:** `format.ts` usa `America/Bogota` (pendiente de la revisión de código del 5 dic).
+

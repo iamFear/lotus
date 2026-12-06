@@ -16,7 +16,7 @@ src/app/dashboard/page.tsx  → dashboard (client, filtros + gráficos + tabla)
 src/lib/demo.ts             → auth local + seed + agregaciones
 src/lib/format.ts           → COP, fechas es-CO
 src/lib/supabaseClient.ts   → getSupabaseBrowser() + flag isSupabaseConfigured
-supabase/schema.sql         → tablas + RLS prod
+supabase/migrations/        → tablas + RLS prod (schema.sql es histórico)
 .env.example                → plantilla keys
 scripts/generar_informe.py  → genera PDF ejecutivo
 docs/                       → SPEC, SPRINTS, STACK, DESIGN, BUSINESS
@@ -35,5 +35,5 @@ docs/                       → SPEC, SPRINTS, STACK, DESIGN, BUSINESS
 ## Cómo conectar Supabase real (5 min)
 1. Crea proyecto en supabase.com → copia URL + anon key.
 2. `cp .env.example .env.local` y pega valores.
-3. En Supabase SQL Editor ejecuta `supabase/schema.sql`.
+3. Aplica en orden los archivos de `supabase/migrations/` (SQL Editor o `supabase db push`). `supabase/schema.sql` es solo referencia histórica.
 4. Siguiente sprint migra `demo.ts` a usar `getSupabaseBrowser()` (ya existe el flag).

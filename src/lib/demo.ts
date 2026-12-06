@@ -20,6 +20,8 @@ export interface Transaction {
   type: TxType;
   customer: string;
   description: string;
+  /** Origen del movimiento (solo cuentas reales): 'mock' = cobro del proveedor de prueba. */
+  source?: "demo" | "mock" | "provider";
 }
 
 export type RangeKey = "dia" | "semana" | "mes" | "anio";
