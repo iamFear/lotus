@@ -1,36 +1,73 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useId, useRef } from "react";
+import { useFormStatus } from "react-dom";
+import { LoaderCircle } from "lucide-react";
 import { cancelSubscriptionAction, simulateChargeAction, type ChargeActionState } from "@/app/dashboard/links/actions";
 
-const BTN = "min-h-11 rounded-lg border px-3 text-xs font-semibold";
+const BTN = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-semibold disabled:opacity-60";
+
+function ConfirmCancelButton() {
+  const { pending } = useFormStatus();
+  return (
+    <button
+      type="submit"
+      disabled={pending}
+      aria-busy={pending || undefined}
+      className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-red-700 px-4 text-sm font-bold text-white hover:bg-red-800 disabled:opacity-60"
+    >
+      {pending && <LoaderCircle aria-hidden className="h-4 w-4 animate-spin motion-reduce:animate-none" />}
+      {pending ? "Cancelando…" : "Sí, cancelar suscripción"}
+    </button>
+  );
+}
 
 export function SubscriberActions({ id, status, mock }: { id: string; status: string; mock: boolean }) {
   const [state, action, pending] = useActionState<ChargeActionState, FormData>(simulateChargeAction, {});
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   if (status !== "activa") return <span className="text-xs text-slate-600">—</span>;
   return (
-    <div className="flex flex-col items-end gap-1">
-      <div className="flex flex-wrap justify-end gap-1">
-        {mock && (
-          <form action={action} className="flex gap-1">
-            <input type="hidden" name="id" value={id} />
-            <button name="simulate" value="aprobado" disabled={pending} className={`${BTN} border-[#C9C2E8] text-[#5B21B6] hover:bg-[#F5F3FF] disabled:opacity-60`}
-              title="Cobra la siguiente cuota con el proveedor de prueba">
-              {pending ? "Cobrando…" : "Cobrar cuota (prueba)"}
-            </button>
-            <button name="simulate" value="rechazado" disabled={pending} className={`${BTN} border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-60`}
-              title="Simula que el banco rechaza la siguiente cuota">
-              Rechazar
-            </button>
-          </form>
-        )}
-        <form action={cancelSubscriptionAction}
-          onSubmit={(e) => { if (!confirm("¿Cancelar esta suscripción? Dejará de cobrarse y no se puede reactivar.")) e.preventDefault(); }}>
+    <div className="flex w-full flex-col gap-2 md:items-end">
+      {mock && (
+        <form action={action} className="grid grid-cols-[1fr_auto] gap-2">
           <input type="hidden" name="id" value={id} />
-          <button className={`${BTN} border-red-200 text-red-700 hover:bg-red-50`}>Cancelar</button>
+          <button name="simulate" value="aprobado" disabled={pending} aria-busy={pending || undefined}
+            className={`${BTN} border-[#C9C2E8] text-[#5B21B6] hover:bg-[#F5F3FF]`}
+            title="Cobra la siguiente cuota con el proveedor de prueba">
+            {pending && <LoaderCircle aria-hidden className="h-4 w-4 animate-spin motion-reduce:animate-none" />}
+            {pending ? "Cobrando…" : "Cobrar cuota (prueba)"}
+          </button>
+          <button name="simulate" value="rechazado" disabled={pending}
+            className={`${BTN} border-slate-300 text-slate-800 hover:bg-slate-50`}
+            title="Simula que el banco rechaza la siguiente cuota">
+            Rechazar
+          </button>
         </form>
-      </div>
-      {state.error && <p role="alert" className="max-w-56 text-right text-xs text-red-700">{state.error}</p>}
+      )}
+      <button type="button" onClick={() => dialog.current?.showModal()}
+        className={`${BTN} w-full border-red-200 text-red-700 hover:bg-red-50 md:w-auto`}>
+        Cancelar suscripción
+      </button>
+      {state.error && <p role="alert" className="text-xs text-red-700 md:max-w-56 md:text-right">{state.error}</p>}
+
+      <dialog
+        ref={dialog}
+        aria-labelledby={titleId}
+        onClick={(e) => { if (e.target === dialog.current) dialog.current?.close(); }}
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl p-5 text-[#131022] shadow-xl backdrop:bg-black/50"
+      >
+        <h2 id={titleId} className="text-base font-extrabold">¿Cancelar esta suscripción?</h2>
+        <p className="mt-2 text-sm text-slate-700">Dejará de cobrarse y no se puede reactivar. Tu cliente tendría que suscribirse de nuevo.</p>
+        <form action={cancelSubscriptionAction} className="mt-4 space-y-2">
+          <input type="hidden" name="id" value={id} />
+          <ConfirmCancelButton />
+          <button type="button" onClick={() => dialog.current?.close()}
+            className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-[#C9C2E8] bg-white px-4 text-sm font-semibold text-[#5B21B6] hover:bg-[#F5F3FF]">
+            No, mantenerla
+          </button>
+        </form>
+      </dialog>
     </div>
   );
 }

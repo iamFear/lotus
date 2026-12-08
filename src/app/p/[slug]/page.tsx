@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Lock, PauseCircle } from "lucide-react";
 import { CheckoutForm } from "@/components/links/CheckoutForm";
 import { CheckoutSummary } from "@/components/links/CheckoutSummary";
 import { loadPublicLink } from "@/lib/links/public";
@@ -21,6 +22,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const letters = (parts.length > 1 ? [parts[0], parts[1]] : [parts[0] ?? ""]).map((w) => Array.from(w)[0] ?? "");
+  return letters.join("").toUpperCase() || "L";
+}
+
 export default async function PublicCheckoutPage({ params }: Props) {
   const { slug } = await params;
   const link = await loadPublicLink(slug);
@@ -28,31 +35,37 @@ export default async function PublicCheckoutPage({ params }: Props) {
   const provider = getPaymentProvider();
 
   return (
-    <div className="min-h-screen bg-[#ECE9F7] px-4 py-8">
+    <div className="min-h-dvh bg-[#ECE9F7] px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-5 sm:py-8">
       <div className="mx-auto max-w-4xl">
-        <div className="mb-5 flex items-center gap-2">
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-[#7C3AED] font-black text-white">◈</div>
-          <span className="font-extrabold">Lotus</span>
-          <span className="text-xs text-slate-600">· cobros recurrentes</span>
-        </div>
-        <div className="grid gap-5 md:grid-cols-2">
-          <section aria-label="Resumen de la suscripción" className="rounded-2xl bg-white p-6 shadow-md ring-1 ring-[#D9D3F0]">
+        <header className="mb-4 flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-[#7C3AED] text-sm font-extrabold text-white">{initials(link.merchantName)}</span>
+            <p className="min-w-0 truncate font-extrabold text-[#131022]">{link.merchantName}</p>
+          </div>
+          <p className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-700">
+            <Lock aria-hidden className="size-3.5" /> Pago seguro con Lotus
+          </p>
+        </header>
+        <div className="grid gap-4 md:grid-cols-2 md:gap-5">
+          <section aria-label="Resumen de la suscripción" className="rounded-2xl bg-white p-5 shadow-md ring-1 ring-[#D9D3F0] sm:p-6">
             <CheckoutSummary link={link} />
           </section>
-          <section aria-label="Tus datos" className="rounded-2xl bg-white p-6 shadow-md ring-1 ring-[#D9D3F0]">
+          <section aria-label="Tus datos" className="rounded-2xl bg-white p-5 shadow-md ring-1 ring-[#D9D3F0] sm:p-6">
             {link.status === "activo" ? (
               <>
                 <h1 className="mb-4 text-lg font-extrabold">Suscríbete</h1>
                 <CheckoutForm slug={link.slug} amountCop={link.amountCop} sandbox={provider.sandbox} supportsSimulation={provider.supportsSimulation} />
               </>
             ) : (
-              <div role="status">
-                <h1 className="text-lg font-extrabold">Este link está en pausa</h1>
-                <p className="mt-2 text-sm text-slate-700">{link.merchantName} no está recibiendo nuevas suscripciones por ahora. Escríbele directamente para saber cuándo volverá a estar disponible.</p>
+              <div role="status" className="py-4 text-center">
+                <span aria-hidden className="mx-auto grid size-14 place-items-center rounded-full bg-[#F5F3FF] text-[#7C3AED]"><PauseCircle className="size-7" /></span>
+                <h1 className="mt-4 text-lg font-extrabold">Este link está en pausa</h1>
+                <p className="mx-auto mt-2 max-w-sm text-sm text-slate-700">{link.merchantName} no está recibiendo nuevas suscripciones por ahora. Escríbele directamente para saber cuándo volverá a estar disponible.</p>
               </div>
             )}
           </section>
         </div>
+        <p className="mt-5 text-center text-xs text-slate-700">Pagos procesados por Lotus · Beta</p>
       </div>
     </div>
   );

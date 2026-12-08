@@ -1,4 +1,6 @@
-import Link from "next/link";
+import { Search } from "lucide-react";
+import { FilterChips } from "@/components/links/FilterChips";
+import { KpiGrid } from "@/components/links/KpiGrid";
 import { AppShell } from "@/components/dashboard/AppShell";
 import { SubscribersTable } from "@/components/links/SubscribersTable";
 import { loadLinks, loadSubscriptions, rollup } from "@/lib/links/queries";
@@ -32,36 +34,28 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
       actions={
         <form className="flex w-full gap-2 md:w-auto" role="search">
           {filter && <input type="hidden" name="estado" value={filter} />}
-          <input name="q" defaultValue={q ?? ""} aria-label="Buscar suscriptor" placeholder="Buscar nombre, correo, link…"
-            className="min-h-11 min-w-0 flex-1 rounded-xl border border-[#C9C2E8] px-3 text-sm outline-none focus:border-[#7C3AED] md:w-64 md:flex-none" />
-          <button className="min-h-11 rounded-xl bg-[#7C3AED] px-4 text-sm font-bold text-white hover:bg-[#6D28D9]">Buscar</button>
+          <input name="q" type="search" defaultValue={q ?? ""} aria-label="Buscar suscriptor" placeholder="Buscar nombre, correo, link…" enterKeyHint="search"
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-[#C9C2E8] bg-white px-3 text-base outline-none focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/20 md:w-64 md:flex-none" />
+          <button className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#7C3AED] px-4 text-sm font-bold text-white hover:bg-[#6D28D9]">
+            <Search aria-hidden className="h-4 w-4" />Buscar
+          </button>
         </form>
       }
     >
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          ["Activos", num(counts("activa")), "pagando ahora"],
-          ["Ingreso mensual recurrente", cop(totals.mrr), "estimado, antes de comisión"],
-          ["Completados", num(counts("completada")), "pagaron todas sus cuotas"],
-          ["Cancelados", num(counts("cancelada")), "dejaron de pagar"],
-        ].map(([k, v, s]) => (
-          <div key={k} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#D9D3F0]">
-            <p className="text-xs font-semibold text-slate-700">{k}</p>
-            <p className="mt-1 text-xl font-extrabold">{v}</p>
-            <p className="text-xs text-slate-600">{s}</p>
-          </div>
-        ))}
-      </div>
+      <KpiGrid items={[
+        { label: "Activos", value: num(counts("activa")), hint: "pagando ahora" },
+        { label: "Ingreso mensual recurrente", value: cop(totals.mrr), hint: "estimado, antes de comisión" },
+        { label: "Completados", value: num(counts("completada")), hint: "pagaron todas sus cuotas" },
+        { label: "Cancelados", value: num(counts("cancelada")), hint: "dejaron de pagar" },
+      ]} />
 
-      <nav aria-label="Filtrar por estado" className="flex flex-wrap gap-1">
-        {STATES.map(([k, label]) => (
-          <Link key={k} href={`/dashboard/suscriptores?${new URLSearchParams({ ...(k ? { estado: k } : {}), ...(needle ? { q: needle } : {}) })}`}
-            aria-current={filter === k ? "page" : undefined}
-            className={`min-h-11 rounded-lg px-3 py-2.5 text-sm font-semibold ${filter === k ? "bg-[#7C3AED] text-white" : "bg-white text-[#5B21B6] ring-1 ring-[#D9D3F0]"}`}>
-            {label}
-          </Link>
-        ))}
-      </nav>
+      <FilterChips
+        label="Filtrar por estado"
+        items={STATES.map(([k, label]) => ({
+          href: `/dashboard/suscriptores?${new URLSearchParams({ ...(k ? { estado: k } : {}), ...(needle ? { q: needle } : {}) })}`,
+          label, active: filter === k,
+        }))}
+      />
 
       <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-[#D9D3F0]">
         <p className="p-4 font-bold">{num(shown.length)} suscriptor{shown.length === 1 ? "" : "es"}</p>

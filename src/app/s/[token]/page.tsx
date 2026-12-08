@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Brand } from "@/components/Brand";
 import { StatusBadge } from "@/components/links/StatusBadge";
 import { loadByToken } from "@/lib/checkout/manage";
 import { buildSchedule, summarizeTerms } from "@/lib/links/model";
@@ -27,12 +28,9 @@ export default async function ManageSubscriptionPage({
   const sandbox = getPaymentProvider().sandbox;
 
   return (
-    <div className="min-h-screen bg-[#ECE9F7] px-4 py-8">
+    <div className="min-h-dvh bg-[#ECE9F7] px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-3 sm:py-8">
       <div className="mx-auto max-w-2xl space-y-4">
-        <div className="flex items-center gap-2">
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-[#7C3AED] font-black text-white">◈</div>
-          <span className="font-extrabold">Lotus</span>
-        </div>
+        <Brand />
 
         {nueva && sub.status === "activa" && (
           <div role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">
@@ -44,13 +42,13 @@ export default async function ManageSubscriptionPage({
           <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">Suscripción de prueba: no se hizo ningún cobro real.</p>
         )}
 
-        <section aria-label="Tu suscripción" className="rounded-2xl bg-white p-6 shadow-md ring-1 ring-[#D9D3F0]">
+        <section aria-label="Tu suscripción" className="rounded-2xl bg-white p-5 shadow-md ring-1 ring-[#D9D3F0] sm:p-6">
           <p className="text-xs font-semibold uppercase tracking-wide text-[#5B21B6]">{sub.merchantName}</p>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <h1 className="break-words text-xl font-extrabold">{sub.linkTitle}</h1>
             <StatusBadge status={sub.status} />
           </div>
-          <p className="mt-3 text-2xl font-black">{cop(sub.amountCop)} <span className="text-base font-semibold text-slate-700">{terms.cadence}</span></p>
+          <p className="mt-3 text-3xl font-black tabular-nums">{cop(sub.amountCop)} <span className="text-base font-semibold text-slate-700">{terms.cadence}</span></p>
           <p className="mt-1 text-sm text-slate-700">
             {sub.chargesPaid} de {sub.installments ?? "∞"} cuotas pagadas
             {terms.totalCop !== null && <> · total {cop(terms.totalCop)}</>}
@@ -64,17 +62,20 @@ export default async function ManageSubscriptionPage({
           )}
         </section>
 
-        <section aria-label="Calendario de cuotas" className="rounded-2xl bg-white p-6 shadow-md ring-1 ring-[#D9D3F0]">
+        <section aria-label="Calendario de cuotas" className="rounded-2xl bg-white p-5 shadow-md ring-1 ring-[#D9D3F0] sm:p-6">
           <h2 className="font-bold">Calendario de cuotas</h2>
           <ol className="mt-3 divide-y divide-slate-100 text-sm">
             {schedule.map((it) => {
               const cancelled = sub.status === "cancelada" && it.state !== "pagada";
               return (
-                <li key={it.no} className={`flex items-center justify-between gap-3 py-2 ${cancelled ? "text-slate-500 line-through" : ""}`}>
-                  <span>Cuota {it.no} · {dayDate(it.dueAt)}</span>
+                <li key={it.no} className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3 ${cancelled ? "text-slate-500 line-through" : ""}`}>
+                  <span className="min-w-0">
+                    <span className="block font-semibold">Cuota {it.no}</span>
+                    <span className="block text-slate-700">{dayDate(it.dueAt)}</span>
+                  </span>
                   <span className="flex items-center gap-2">
-                    <span className="font-semibold">{cop(sub.amountCop)}</span>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-bold no-underline ${it.state === "pagada" ? "bg-emerald-50 text-emerald-800" : it.state === "proxima" && !cancelled ? "bg-[#F5F3FF] text-[#5B21B6]" : "bg-slate-100 text-slate-700"}`}>
+                    <span className="font-semibold tabular-nums">{cop(sub.amountCop)}</span>
+                    <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold no-underline ${it.state === "pagada" ? "bg-emerald-50 text-emerald-800" : it.state === "proxima" && !cancelled ? "bg-[#F5F3FF] text-[#5B21B6]" : "bg-slate-100 text-slate-700"}`}>
                       {it.state === "pagada" ? "pagada" : cancelled ? "cancelada" : it.state === "proxima" ? "próxima" : "programada"}
                     </span>
                   </span>
@@ -86,25 +87,25 @@ export default async function ManageSubscriptionPage({
         </section>
 
         {sub.charges.length > 0 && (
-          <section aria-label="Recibos" className="rounded-2xl bg-white p-6 shadow-md ring-1 ring-[#D9D3F0]">
+          <section aria-label="Recibos" className="rounded-2xl bg-white p-5 shadow-md ring-1 ring-[#D9D3F0] sm:p-6">
             <h2 className="font-bold">Pagos realizados</h2>
             <ul className="mt-3 divide-y divide-slate-100 text-sm">
               {sub.charges.map((c) => (
-                <li key={c.installmentNo} className="flex justify-between py-2"><span>Cuota {c.installmentNo} · {dayDate(c.paidAt)}</span><span className="font-semibold">{cop(c.amountCop)}</span></li>
+                <li key={c.installmentNo} className="flex items-center justify-between gap-3 py-3"><span>Cuota {c.installmentNo} · {dayDate(c.paidAt)}</span><span className="font-semibold tabular-nums">{cop(c.amountCop)}</span></li>
               ))}
             </ul>
           </section>
         )}
 
         {sub.status === "activa" && (
-          <section aria-label="Cancelar" className="rounded-2xl bg-white p-6 shadow-md ring-1 ring-[#D9D3F0]">
+          <section aria-label="Cancelar" className="rounded-2xl bg-white p-5 shadow-md ring-1 ring-[#D9D3F0] sm:p-6">
             <h2 className="font-bold">Cancelar suscripción</h2>
             <p className="mt-1 text-sm text-slate-700">Dejarás de pagar desde la próxima cuota. Lo ya pagado no se reembolsa automáticamente: escríbele a {sub.merchantName} si necesitas ayuda.</p>
             <details className="mt-3">
-              <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-xl border border-red-200 px-4 text-sm font-semibold text-red-700 hover:bg-red-50">Quiero cancelar</summary>
+              <summary className="flex min-h-12 w-full cursor-pointer list-none items-center justify-center rounded-xl border border-red-200 px-4 text-sm sm:inline-flex sm:w-auto font-semibold text-red-700 hover:bg-red-50">Quiero cancelar</summary>
               <form action={cancelMySubscriptionAction.bind(null, token)} className="mt-3 rounded-xl bg-red-50 p-4">
                 <p className="text-sm font-semibold text-red-900">¿Seguro? Esta acción no se puede deshacer.</p>
-                <button className="mt-3 min-h-11 rounded-xl bg-red-600 px-5 text-sm font-bold text-white hover:bg-red-700">Sí, cancelar mi suscripción</button>
+                <button className="mt-3 min-h-12 w-full rounded-xl bg-red-600 px-5 text-sm font-bold text-white hover:bg-red-700 sm:w-auto">Sí, cancelar mi suscripción</button>
               </form>
             </details>
           </section>
