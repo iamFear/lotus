@@ -87,6 +87,25 @@
 5. Vistas SQL de agregación para el panel cuando haya volumen (hoy se agrega en servidor).
 6. QR del link.
 
+## Sprint 5.6 · Experiencia móvil (A-09)
+
+Revisión del 8 dic 2026 a 375 × 812 (Chrome con emulación móvil), con referencia de calidad Stripe/PayPal. Implementado por subagentes Sonnet (esfuerzo medio) con archivos separados, y revisado y verificado en el navegador por el modelo principal.
+
+| Hallazgo antes | Cambio | Evidencia |
+|---|---|---|
+| Navegación móvil en una fila con scroll horizontal; «Salir» de 30 px | Barra superior fija con menú de cuenta (avatar, correo, modo, Cerrar sesión; cierra con Escape) y barra inferior fija con Resumen, Links y Suscriptores, con área segura | Menú y Escape probados; la paginación queda por encima de la barra inferior (pag. 647–716 px, barra 753 px) |
+| Tabla de movimientos de 760 px con scroll lateral; monto y estado fuera de la pantalla | Lista móvil agrupada por día en hora de Bogotá («Hoy», «Ayer»), con ícono de entrada/salida, monto con signo y estado; la tabla queda desde `md` | `dayKey`, `dayLabel`, `timeOnly` con pruebas de cruce de medianoche en Bogotá |
+| KPIs en 4 tarjetas altas; «ticket · aprobación» juntos; emoji en el saludo | Tarjeta principal de Neto (rojo si es negativo) con Ingresos y Enviado, más Ticket y Aprobación; sin emojis, íconos lucide | Captura a 375 px |
+| Ejes «6.0M» y «88.1%» | `copCompact` («6,0 M») y `pct` es-CO («88,1 %») | `format.test.mts` |
+| Búsqueda de 14 px (zoom en iOS), rangos de 32 px, paginación de 34 px | Campos de 16 px; controles de 44 px o más en todas las pantallas | Auditoría por script: 0 controles menores de 44 px en el dashboard; ancho de página = 375 px (sin scroll horizontal) |
+| Landing: cabecera partida, CTA de dos líneas, funciones futuras como disponibles, credenciales demo desactualizadas | Cabecera fija sin cortes, CTA apilados, «Disponible (beta)» / «Próximamente», «Métodos planeados», pie de página (A-01) | Capturas a 375 px |
+| Login/registro sin marca en móvil, sin mostrar contraseña, cifras de mercado sin fuente | Marca, `PasswordField` con mostrar/ocultar, teclados correctos, spinner, sin cifras no verificadas | Capturas a 375 px |
+| Checkout `/p/<slug>` sin señales de confianza | Comercio primero, «Pago seguro con Lotus», tarjetas de simulación, líneas de confianza | Captura con el link activo de prueba |
+| Links y suscriptores: tabla de 820 px, cinco botones en fila | Tarjetas móviles, Compartir (Web Share API o copiar) y WhatsApp, copiar con aviso, confirmación de cancelación en diálogo, barra fija de «Crear link» | Revisado en código; no se probó en el navegador (el login real local lo bloquea hCaptcha) |
+| Favicon por defecto de create-next-app (triángulo de Vercel) en todas las rutas | Marca Lotus (cuadro #7C3AED con ◈): `icon.svg`, `favicon.ico` (16/32/48), `apple-icon.png` 180 px, `manifest.ts` con íconos 192/512 y maskable; se regeneran con `node scripts/icons/generate-icons.mjs` | `<link rel="icon">`, `apple-touch-icon` y `manifest` presentes en `/`, `/login`, `/register`, `/dashboard`, `/p/<slug>` y `/s/<token>`; archivos responden 200 sin sesión |
+
+Verificación: `npm run lint`, `tsc --noEmit`, `npm test` (24/24), `npm run test:sql` y `npm run build` pasan. Pendiente: recorrer links, suscriptores y `/s/<token>` con una cuenta real en el dominio desplegado, y medir contraste con herramienta.
+
 ## Sprint 6 · Cobro COP en sandbox
 
 **Objetivo.** Crear un enlace de pago de prueba y ver el resultado confirmado en el dashboard. **Estimación.** 4–5 días una vez validado el contrato del proveedor. **Entrada.** Sprint 5 cerrado, ambiente sandbox disponible y flujo inicial elegido. Proveedor decidido: Wompi en sandbox, con el primer método disponible para pruebas y enlace compartible.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { LoaderCircle } from "lucide-react";
 import { createLinkAction, type LinkFormState } from "@/app/dashboard/links/actions";
 import { AuthField } from "@/components/AuthField";
 import { CheckoutSummary } from "./CheckoutSummary";
@@ -12,7 +13,8 @@ import { LOTUS_FEE, lotusFee } from "@/lib/payments/fees";
 import { cop } from "@/lib/format";
 
 const PRESET_CHARGES = [3, 6, 12, 24];
-const FIELD = "mt-1 w-full rounded-xl border border-[#C9C2E8] bg-white px-3 py-2.5 outline-none focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/20 aria-[invalid=true]:border-red-400";
+const FIELD = "mt-1 w-full min-h-12 rounded-xl border border-[#C9C2E8] bg-white px-3 py-2.5 text-base outline-none focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/20 aria-[invalid=true]:border-red-400";
+const dots = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
 export function LinkForm({ merchantName }: { merchantName: string }) {
   const [state, action, pending] = useActionState<LinkFormState, FormData>(createLinkAction, {});
@@ -40,8 +42,8 @@ export function LinkForm({ merchantName }: { merchantName: string }) {
   const fe = state.fieldErrors ?? {};
 
   return (
-    <div className="grid gap-5 lg:grid-cols-5">
-      <form action={action} noValidate className="space-y-5 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-[#D9D3F0] lg:col-span-3">
+    <div className="grid gap-4 lg:grid-cols-5 lg:gap-5">
+      <form id="link-form" action={action} noValidate className="space-y-5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#D9D3F0] sm:p-5 lg:col-span-3">
         <AuthField label="¿Qué estás cobrando?" name="title" required maxLength={TITLE_MAX} value={title}
           onChange={(e) => setTitle(e.target.value)} placeholder="Plan mensual de asesoría" error={fe.title} />
 
@@ -54,9 +56,20 @@ export function LinkForm({ merchantName }: { merchantName: string }) {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <AuthField label="Valor de cada cuota (COP)" name="amount" required inputMode="numeric" autoComplete="off"
-            value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="50.000" error={fe.amount}
-            hint={`Entre ${cop(AMOUNT_MIN)} y ${cop(AMOUNT_MAX)}, sin decimales.`} />
+          <div>
+            <label htmlFor="amount" className="block text-sm font-semibold">Valor de cada cuota (COP)</label>
+            <div className="relative mt-1">
+              <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base font-semibold text-slate-700">$</span>
+              <input id="amount" name="amount" required inputMode="numeric" autoComplete="off" enterKeyHint="next"
+                value={amount} onChange={(e) => setAmount(e.target.value)}
+                onBlur={() => { const n0 = parseCop(amount); if (n0 !== null) setAmount(dots(n0)); }}
+                placeholder="50.000" aria-invalid={fe.amount ? true : undefined}
+                aria-describedby="amount-msg" className={`${FIELD} mt-0 pl-7 tabular-nums`} />
+            </div>
+            <p id="amount-msg" className={`mt-1 text-xs ${fe.amount ? "text-red-700" : "text-slate-600"}`}>
+              {fe.amount ?? `Entre ${cop(AMOUNT_MIN)} y ${cop(AMOUNT_MAX)}, sin decimales.`}
+            </p>
+          </div>
           <div>
             <label htmlFor="frequency" className="block text-sm font-semibold">Frecuencia</label>
             <select id="frequency" name="frequency" value={frequency} onChange={(e) => setFrequency(e.target.value as Frequency)}
@@ -70,24 +83,25 @@ export function LinkForm({ merchantName }: { merchantName: string }) {
         <fieldset>
           <legend className="text-sm font-semibold">Duración</legend>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            <label className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm ${fixed ? "border-[#7C3AED] bg-[#F5F3FF]" : "border-[#C9C2E8]"}`}>
-              <input type="radio" name="duration" value="fixed" checked={fixed} onChange={() => setFixed(true)} className="accent-[#7C3AED]" />
-              Número de cobros definido
-            </label>
-            <label className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm ${!fixed ? "border-[#7C3AED] bg-[#F5F3FF]" : "border-[#C9C2E8]"}`}>
-              <input type="radio" name="duration" value="open" checked={!fixed} onChange={() => setFixed(false)} className="accent-[#7C3AED]" />
-              Hasta que el cliente cancele
-            </label>
+            {([
+              [true, "fixed", "Número de cobros definido", "Ej.: 6 cobros mensuales"],
+              [false, "open", "Hasta que el cliente cancele", "Se renueva sin fecha final"],
+            ] as const).map(([isFixed, val, title, sub]) => (
+              <label key={val} className={`flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#7C3AED]/40 ${fixed === isFixed ? "border-[#7C3AED] bg-[#F5F3FF]" : "border-[#C9C2E8] bg-white"}`}>
+                <input type="radio" name="duration" value={val} checked={fixed === isFixed} onChange={() => setFixed(isFixed)} className="h-5 w-5 shrink-0 accent-[#7C3AED]" />
+                <span><span className="block text-sm font-semibold">{title}</span><span className="block text-xs text-slate-600">{sub}</span></span>
+              </label>
+            ))}
           </div>
           {fixed && (
             <div className="mt-3">
-              <AuthField label="Número de cobros" name="installments" inputMode="numeric" autoComplete="off" value={installments}
-                onChange={(e) => setInstallments(e.target.value)} error={fe.installments} className="mt-1 w-full rounded-xl border border-[#C9C2E8] px-3 py-2.5 outline-none focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/20 aria-[invalid=true]:border-red-400 sm:w-40" />
-              <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Atajos de número de cobros">
+              <AuthField label="Número de cobros" name="installments" inputMode="numeric" autoComplete="off" enterKeyHint="done" value={installments}
+                onChange={(e) => setInstallments(e.target.value)} error={fe.installments} className={`${FIELD} sm:w-40`} />
+              <div className="mt-2 grid grid-cols-4 gap-2 sm:flex" role="group" aria-label="Atajos de número de cobros">
                 {PRESET_CHARGES.map((p) => (
-                  <button key={p} type="button" onClick={() => setInstallments(String(p))}
-                    className={`min-h-11 rounded-lg px-3 text-sm font-semibold ring-1 ${Number(installments) === p ? "bg-[#7C3AED] text-white ring-[#7C3AED]" : "text-[#5B21B6] ring-[#C9C2E8] hover:bg-[#F5F3FF]"}`}>
-                    {p} cobros
+                  <button key={p} type="button" onClick={() => setInstallments(String(p))} aria-label={`${p} cobros`} aria-pressed={Number(installments) === p}
+                    className={`min-h-11 rounded-lg px-3 text-sm font-semibold tabular-nums ring-1 ${Number(installments) === p ? "bg-[#7C3AED] text-white ring-[#7C3AED]" : "text-[#5B21B6] ring-[#C9C2E8] hover:bg-[#F5F3FF]"}`}>
+                    {p}<span aria-hidden className="hidden sm:inline"> cobros</span>
                   </button>
                 ))}
               </div>
@@ -97,18 +111,19 @@ export function LinkForm({ merchantName }: { merchantName: string }) {
 
         {state.error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-red-100">{state.error}</p>}
 
-        <button disabled={pending} className="min-h-11 w-full rounded-xl bg-[#7C3AED] py-3 text-sm font-bold text-white hover:bg-[#6D28D9] disabled:opacity-60 sm:w-auto sm:px-8">
+        <button disabled={pending} className="hidden min-h-12 items-center justify-center gap-2 rounded-xl bg-[#7C3AED] px-8 text-sm font-bold text-white hover:bg-[#6D28D9] disabled:opacity-60 lg:inline-flex">
+          {pending && <LoaderCircle aria-hidden className="h-4 w-4 animate-spin motion-reduce:animate-none" />}
           {pending ? "Creando…" : "Crear link"}
         </button>
         <p className="text-xs text-slate-600">Después de crearlo podrás cambiar el nombre y la descripción. El valor, la frecuencia y el número de cobros quedan fijos porque tus clientes los aceptan al suscribirse; para cambiarlos, duplica el link.</p>
       </form>
 
       <div className="space-y-4 lg:col-span-2">
-        <section aria-label="Vista previa del checkout" className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-[#D9D3F0]">
+        <section aria-label="Vista previa del checkout" className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#D9D3F0] sm:p-5">
           <p className="mb-3 inline-block rounded-full bg-[#F5F3FF] px-2 py-1 text-xs font-bold text-[#5B21B6]">Vista previa · así lo verá tu cliente</p>
           <CheckoutSummary link={preview} />
         </section>
-        <section aria-label="Cuánto recibes" className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-[#D9D3F0]">
+        <section aria-label="Cuánto recibes" className="rounded-2xl bg-white p-4 shadow-sm sm:p-5 ring-1 ring-[#D9D3F0]">
           <h2 className="font-bold">Lo que recibes (estimado)</h2>
           {validAmount ? (
             <dl className="mt-3 space-y-1.5 text-sm">
@@ -127,6 +142,19 @@ export function LinkForm({ merchantName }: { merchantName: string }) {
             Tarifa propuesta: {(LOTUS_FEE.percentBps / 100).toLocaleString("es-CO")} % + {cop(LOTUS_FEE.fixedCop)} por cuota aprobada, pendiente de confirmar. Duración total: {terms.durationLabel.toLowerCase()}.
           </p>
         </section>
+      </div>
+
+      {/* Resumen fijo en móvil/tablet: queda sobre la barra de navegación inferior de AppShell. */}
+      <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 col-span-full flex items-center gap-3 rounded-2xl bg-white p-3 shadow-lg ring-1 ring-[#C9C2E8] md:bottom-4 lg:hidden">
+        <div className="min-w-0 flex-1" aria-live="polite">
+          <p className="text-xs text-slate-700">Recibes por cuota</p>
+          <p className="whitespace-nowrap text-lg font-extrabold tabular-nums text-[#5B21B6]">{validAmount ? cop(net) : "—"}</p>
+        </div>
+        <button type="submit" form="link-form" disabled={pending} aria-busy={pending || undefined}
+          className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#7C3AED] px-6 text-base font-bold text-white hover:bg-[#6D28D9] disabled:opacity-60">
+          {pending && <LoaderCircle aria-hidden className="h-4 w-4 animate-spin motion-reduce:animate-none" />}
+          {pending ? "Creando…" : "Crear link"}
+        </button>
       </div>
     </div>
   );

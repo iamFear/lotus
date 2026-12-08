@@ -3,7 +3,7 @@ title: Estado actual
 tags:
   - lotus
   - estado
-revisado: 2026-12-06
+revisado: 2026-12-08
 ---
 
 # Estado actual
@@ -52,3 +52,11 @@ Más detalle en [[Arquitectura de la demo]], [[Métricas y QA]] y [[Hoja de ruta
 - **Verificación:** `tsc`, `eslint`, `next build`, `npm test` (18) y `npm run test:sql` pasan. No se probó de punta a punta con la base real (hCaptcha impide el login local).
 - **Zona horaria:** `format.ts` usa `America/Bogota` (pendiente de la revisión de código del 5 dic).
 
+
+## Actualización del 8 de diciembre: experiencia móvil (A-09)
+
+- **Revisión móvil completa** a 375 px con referencia Stripe/PayPal. Requisito nuevo **A-09** en `docs/SPEC.md` y evidencia en el Sprint 5.6 de `docs/SPRINTS.md`.
+- **App autenticada:** barra superior con menú de cuenta y barra inferior de navegación (Resumen, Links, Suscriptores). Movimientos en lista agrupada por día en móvil, KPIs con el Neto como cifra principal y formatos es-CO en ejes y porcentajes.
+- **Público:** landing honesta («Disponible (beta)» / «Próximamente»), login y registro con mostrar contraseña, checkout con señales de confianza. Compartir links por WhatsApp o con el menú nativo del teléfono.
+- **Cómo se hizo:** primera tarea con las [[Reglas para agentes]]: tres subagentes Sonnet en paralelo, cada uno con sus archivos; revisión visual y verificación del modelo principal.
+- **Pendiente:** probar links, suscriptores y `/s/<token>` con una cuenta real en el dominio desplegado (hCaptcha impide el login real en local).

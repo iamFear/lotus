@@ -24,14 +24,14 @@ export function CheckoutSummary({ link, startsAt }: { link: SummaryLink; startsA
       <h2 className="mt-1 break-words text-xl font-extrabold text-[#131022]">{link.title || "Nombre de tu cobro"}</h2>
       {link.description && <p className="mt-2 whitespace-pre-line break-words text-sm text-slate-700">{link.description}</p>}
 
-      <p className="mt-5 text-3xl font-black tracking-tight text-[#131022]">
-        {link.amountCop > 0 ? cop(link.amountCop) : "$ —"} <span className="text-base font-semibold text-slate-700">{terms.cadence}</span>
+      <p className="mt-4 text-4xl font-black tracking-tight tabular-nums text-[#131022]">
+        {link.amountCop > 0 ? cop(link.amountCop) : "$ —"} <span className="text-base font-semibold tracking-normal text-slate-700">{terms.cadence}</span>
       </p>
 
-      <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+      <dl className="mt-4 grid grid-cols-2 gap-2.5 text-sm sm:gap-3">
         <div className="rounded-xl bg-[#F5F3FF] p-3">
           <dt className="text-xs font-semibold text-slate-700">Número de cobros</dt>
-          <dd className="mt-0.5 font-bold">{terms.chargesLabel}</dd>
+          <dd className="mt-0.5 font-bold tabular-nums">{terms.chargesLabel}</dd>
         </div>
         <div className="rounded-xl bg-[#F5F3FF] p-3">
           <dt className="text-xs font-semibold text-slate-700">Duración</dt>
@@ -39,13 +39,13 @@ export function CheckoutSummary({ link, startsAt }: { link: SummaryLink; startsA
         </div>
         <div className="col-span-2 rounded-xl bg-[#F5F3FF] p-3">
           <dt className="text-xs font-semibold text-slate-700">{terms.totalCop === null ? "Total" : "Total a pagar"}</dt>
-          <dd className="mt-0.5 font-bold">
+          <dd className="mt-0.5 font-bold tabular-nums">
             {terms.totalCop === null ? "Sin fecha de fin: pagas cada cuota hasta que cancelas." : link.amountCop > 0 ? cop(terms.totalCop) : "$ —"}
           </dd>
         </div>
       </dl>
 
-      <p className="mt-4 text-xs text-slate-700">
+      <p className="mt-4 text-sm text-slate-700">
         Hoy se cobra la primera cuota{link.amountCop > 0 ? ` de ${cop(link.amountCop)}` : ""}.
         {link.installments !== 1 && (
           <> La siguiente es el {longDate(dueAt(first, link.frequency, 1))}. Puedes cancelar cuando quieras.</>

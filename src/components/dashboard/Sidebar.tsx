@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { LayoutDashboard, Link as LinkIcon, Users } from "lucide-react";
 import { signOutAction } from "@/app/auth/actions";
 
 export type NavKey = "resumen" | "links" | "suscriptores";
 
-interface Item { key: NavKey | "pagos" | "payouts" | "ajustes"; label: string; href?: string; needsAccount?: boolean }
+interface Item { key: NavKey | "pagos" | "payouts" | "ajustes"; label: string; href?: string; needsAccount?: boolean; Icon?: typeof Users }
 
 const ITEMS: Item[] = [
-  { key: "resumen", label: "Resumen", href: "/dashboard" },
-  { key: "links", label: "Links de pago", href: "/dashboard/links", needsAccount: true },
-  { key: "suscriptores", label: "Suscriptores", href: "/dashboard/suscriptores", needsAccount: true },
+  { key: "resumen", label: "Resumen", href: "/dashboard", Icon: LayoutDashboard },
+  { key: "links", label: "Links de pago", href: "/dashboard/links", needsAccount: true, Icon: LinkIcon },
+  { key: "suscriptores", label: "Suscriptores", href: "/dashboard/suscriptores", needsAccount: true, Icon: Users },
   { key: "pagos", label: "Pagos" },
   { key: "payouts", label: "Payouts" },
   { key: "ajustes", label: "Ajustes" },
@@ -31,7 +32,7 @@ function LogoutButton({ onLogout, className, children }: { onLogout?: () => void
   );
 }
 
-/** Barra lateral de escritorio. En móvil la navegación va en `MobileNav`. */
+/** Barra lateral de escritorio. En móvil la navegación va en `MobileBottomNav`. */
 export function Sidebar({ business, active, demo, onLogout }: { business: string; active: NavKey; demo: boolean; onLogout?: () => void }) {
   return (
     <aside className="hidden w-60 shrink-0 flex-col bg-[#5B21B6] p-5 text-white md:flex">
@@ -48,7 +49,8 @@ export function Sidebar({ business, active, demo, onLogout }: { business: string
           if (state === "link")
             return (
               <Link key={item.key} href={item.href!} aria-current={item.key === active ? "page" : undefined}
-                className={`block rounded-lg px-3 py-2 ${item.key === active ? "bg-white/15 font-bold" : "text-white/90 hover:bg-white/10"}`}>
+                className={`flex items-center gap-2 rounded-lg px-3 py-2 ${item.key === active ? "bg-white/15 font-bold" : "text-white/90 hover:bg-white/10"}`}>
+                {item.Icon && <item.Icon aria-hidden="true" className="h-4 w-4" />}
                 {item.label}
               </Link>
             );
@@ -67,20 +69,5 @@ export function Sidebar({ business, active, demo, onLogout }: { business: string
         Cerrar sesión
       </LogoutButton>
     </aside>
-  );
-}
-
-/** Navegación horizontal para pantallas pequeñas (la barra lateral se oculta bajo md). */
-export function MobileNav({ active, demo }: { active: NavKey; demo: boolean }) {
-  const items = ITEMS.filter((i) => i.href && !(i.needsAccount && demo));
-  return (
-    <nav aria-label="Principal" className="nice-scroll flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2 md:hidden">
-      {items.map((item) => (
-        <Link key={item.key} href={item.href!} aria-current={item.key === active ? "page" : undefined}
-          className={`min-h-11 shrink-0 rounded-lg px-3 py-2.5 text-sm font-semibold ${item.key === active ? "bg-[#7C3AED] text-white" : "text-[#5B21B6]"}`}>
-          {item.label}
-        </Link>
-      ))}
-    </nav>
   );
 }
