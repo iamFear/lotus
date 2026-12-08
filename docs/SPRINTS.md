@@ -102,6 +102,7 @@ Revisión del 8 dic 2026 a 375 × 812 (Chrome con emulación móvil), con refere
 | Login/registro sin marca en móvil, sin mostrar contraseña, cifras de mercado sin fuente | Marca, `PasswordField` con mostrar/ocultar, teclados correctos, spinner, sin cifras no verificadas | Capturas a 375 px |
 | Checkout `/p/<slug>` sin señales de confianza | Comercio primero, «Pago seguro con Lotus», tarjetas de simulación, líneas de confianza | Captura con el link activo de prueba |
 | Links y suscriptores: tabla de 820 px, cinco botones en fila | Tarjetas móviles, Compartir (Web Share API o copiar) y WhatsApp, copiar con aviso, confirmación de cancelación en diálogo, barra fija de «Crear link» | Revisado en código; no se probó en el navegador (el login real local lo bloquea hCaptcha) |
+| Favicon por defecto de create-next-app (triángulo de Vercel) en todas las rutas | Marca Lotus (cuadro #7C3AED con ◈): `icon.svg`, `favicon.ico` (16/32/48), `apple-icon.png` 180 px, `manifest.ts` con íconos 192/512 y maskable; se regeneran con `node scripts/icons/generate-icons.mjs` | `<link rel="icon">`, `apple-touch-icon` y `manifest` presentes en `/`, `/login`, `/register`, `/dashboard`, `/p/<slug>` y `/s/<token>`; archivos responden 200 sin sesión |
 
 Verificación: `npm run lint`, `tsc --noEmit`, `npm test` (24/24), `npm run test:sql` y `npm run build` pasan. Pendiente: recorrer links, suscriptores y `/s/<token>` con una cuenta real en el dominio desplegado, y medir contraste con herramienta.
 
