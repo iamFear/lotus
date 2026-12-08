@@ -67,8 +67,8 @@ npm run build
 
 ## Defectos conocidos
 
-- Landing/login anuncian como disponibles funciones futuras (links/QR, API, DIAN…).
-- Faltan nombres accesibles en algunos controles del dashboard (hecho en búsqueda, rangos y salir).
+- Links, suscriptores y `/s/<token>` en móvil no se han recorrido con una cuenta real (hCaptcha bloquea el login real en local).
+- (Corregidos el 8 dic, A-09: landing/login anunciaban funciones futuras; controles sin nombre accesible o menores de 44 px en móvil.)
 - (Corregidos el 4 dic en la rama de Supabase: área vs KPI, neto negativo, logout en móvil, lint, activación indebida de la cuenta demo.)
 
 ## Reglas de trabajo
@@ -78,3 +78,27 @@ npm run build
 - Design system implementado: blanco + morado (`#7C3AED`, `#5B21B6`, `#4C1D95`), fondo lavanda. El prompt navy/emerald de DESIGN-SYSTEM.md es una variante histórica.
 - Nunca poner credenciales privilegiadas de Supabase en el cliente; los movimientos de pago solo se escriben desde el servidor (B-03).
 - `daniel-burgoa-cv-pavus.pdf` es un archivo personal ajeno al proyecto.
+
+## Delegación de agentes (obligatoria)
+
+Mismas reglas que en Astodev, adaptadas a Lotus.
+
+### Haiku para lectura en fuerza bruta
+
+Toda tarea de **leer o extraer mucha información de forma repetitiva** se delega a un subagente con `model: "haiku"`: recorrer correos, chats, paneles (Supabase, Vercel, Wompi) o páginas uno por uno; scraping de listados o documentación; copiar datos a CSV o tablas; revisar en bloque muchos archivos para encontrar o clasificar información.
+
+El modelo principal (Opus/Sonnet) solo: (1) planifica la extracción y fija el esquema exacto de salida (p. ej. columnas del CSV) y la ruta del archivo; (2) lanza el o los subagentes Haiku con esas instrucciones; (3) revisa una muestra y hace el análisis, las conclusiones y las recomendaciones.
+
+Reglas del subagente Haiku: solo lee; nunca envía mensajes, hace clic en enviar, borra, archiva ni cambia nada en ninguna app o panel; no copia secretos (llaves, contraseñas, tokens) a ningún archivo; los datos crudos con nombres, correos o teléfonos van fuera del repo o en una carpeta ignorada por git; informa cuántos elementos procesó y cuáles no pudo leer.
+
+### Sonnet en esfuerzo medio para programar
+
+Toda tarea de programación se delega a un subagente con `model: "sonnet"` y `effort: "medium"`: escribir o modificar código, componentes, páginas, estilos, migraciones SQL y configuración; corregir errores de compilación o bugs; refactorizar, crear scripts y escribir pruebas.
+
+El modelo principal solo:
+
+1. Revisa el vault, `docs/SPEC.md` y el código para definir qué cambiar y por qué: IDs de requisito, rutas, archivos y criterio de terminado.
+2. Lanza el subagente Sonnet con instrucciones concretas, las reglas de este archivo y de `AGENTS.md` (leer `node_modules/next/dist/docs/` antes de tocar Next.js), y la indicación de correr `npm run lint`, `npx --no-install tsc --noEmit --incremental false`, `npm test` y `npm run build`.
+3. Revisa el diff y el resultado, lo verifica en el navegador cuando es visual, actualiza `docs/SPRINTS.md` y el vault, e informa a Daniel.
+
+El subagente no hace commit ni push, no aplica migraciones a la base real ni toca paneles externos, salvo que Daniel lo pida.
