@@ -2,7 +2,7 @@
 
 # Lotus
 
-SaaS fintech para negocios colombianos (freelancers exportadores, hoteles boutique, e-commerce) que explica **cuánto recibieron, cuánto enviaron y qué explica su neto** en COP. Propuesta de valor: claridad + software frente a Wompi/Bold, que cobran por transacción sin explicar el neto (comisiones, IVA 19 %, retenciones). Modelo freemium (Starter / Grow / Scale) — ver `docs/BUSINESS-MODEL.md`.
+SaaS fintech para negocios colombianos (freelancers exportadores, hoteles boutique, e-commerce) que explica **cuánto recibieron, cuánto enviaron y qué explica su neto** en COP. Propuesta de valor: claridad + software frente a Wompi/Bold, que cobran por transacción sin explicar el neto (comisiones, IVA 19 %, retenciones). Modelo: planes Gratis / Premium $29.900 / Pro $79.900 con límites de uso, con la comisión por cuota guardada como alterno — ver `docs/BUSINESS-MODEL.md`.
 
 Idioma del producto y de la documentación: **español (es-CO)**. Montos en COP sin decimales, fechas y agrupación en `America/Bogota`.
 
@@ -19,7 +19,7 @@ Idioma del producto y de la documentación: **español (es-CO)**. Montos en COP 
 |---|---|
 | A · MVP simulado (todo en `localStorage`, datos ficticios) | Implementado; defectos de Sprint 4 corregidos en la rama de Supabase |
 | B1 · Beta con Supabase Auth + Postgres + RLS | En curso: proyecto `lotus` creado, registro/login (nombre, apellido, correo, celular) y dashboard leyendo de Postgres, probado con cuenta de testing. Demo local aparte (botón explícito) |
-| B2 · Suscripciones y cobro COP con **Mercado Pago sandbox** (8 dic: el dueño del proyecto ya tiene cuenta; Wompi en pausa) | Planificado como Sprint 6 en el vault, con aprobación por entrega (MP-00 a MP-07). Sin código aún. El diseño con Mercado Pago (`docs/superpowers/specs/2026-11-27-…`) quedó histórico |
+| B2 · Suscripciones y cobro COP con **Mercado Pago sandbox** (8 dic: el dueño del proyecto ya tiene cuenta; Wompi en pausa) | Sprint 6 en el vault, con aprobación por entrega (MP-00 a MP-07). Aprobadas el 8 dic: MP-00 (recaudo central en una sola cuenta de Mercado Pago, la de Lotus) MP-06a y MP-06b (planes). El diseño con Mercado Pago (`docs/superpowers/specs/2026-11-27-…`) quedó histórico |
 | C · Operación comercial con dinero real | Visión futura; requiere aprobación separada |
 
 ## Stack
@@ -58,9 +58,10 @@ npm run build
 ## Decisiones vigentes (4 dic 2026)
 
 - **Next.js se queda** como framework de la app (no se migra).
-- **Proveedor de pagos: Mercado Pago en sandbox** (8 dic: el dueño del proyecto ya tiene cuenta; Wompi, elegido el 4 dic porque no había cuenta de Mercado Pago, queda en pausa). El modelo de fondos (recaudo central o cuenta propia de cada comercio por OAuth) se decide en la entrega MP-00 del vault antes de escribir código.
+- **Proveedor de pagos: Mercado Pago en sandbox** (8 dic: el dueño del proyecto ya tiene cuenta; Wompi, elegido el 4 dic porque no había cuenta de Mercado Pago, queda en pausa). El modelo de fondos quedó decidido en MP-00 (ver abajo).
 - **Tarjetas:** Lotus nunca toca el número. El componente seguro de la pasarela tokeniza la tarjeta y el servidor solo recibe un token de un solo uso. Llaves privadas solo en variables de entorno del servidor. Detalle en la nota del vault.
-- **Cuenta receptora:** pendiente de MP-00 (la recomendación es que cada comercio cobre en su propia cuenta de Mercado Pago). Dinero real exige aprobación aparte (etapa C).
+- **Modelo de fondos (MP-00, 8 dic):** una sola cuenta de Mercado Pago, la de Lotus, recauda todos los cobros; no hay OAuth ni cuentas de comercios. Lotus lleva el saldo de cada comercio y lo liquida (manual en la beta). Dinero real exige aprobación aparte (etapa C) y resolver antes términos de la pasarela y tributación.
+- **Precios (MP-06b, 8 dic):** planes Gratis / Premium / Pro con límites de uso y plazo de retiro T+X (Gratis solo a 14 días); comisión por cuota (1,5 % + $300) guardada como alterno en `src/lib/payments/billing.ts`. Gratis durante la beta.
 - **21st.dev** (MCP y CLI) se usa para el desarrollo de la interfaz.
 - **Las cuentas nuevas empiezan vacías**: sin transacciones ni datos sintéticos. Solo la cuenta demo (`demo@lotus.co`) conserva el seed determinista. Esto resuelve la pregunta abierta sobre el dataset sintético para cuentas de Supabase.
 - **La bóveda de Obsidian** es la de notas del proyecto y se mantiene al día junto con `docs/`. Vive **fuera del repo**, en `~/Documents/Lotus-privado/Lotus Obsidian/`, y no se versiona (`Lotus Obsidian/` sigue en `.gitignore` por si alguien la copia dentro). Ahí están el sprint en curso y sus aprobaciones (`Sprint 6 Mercado Pago/`).

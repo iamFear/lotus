@@ -1,26 +1,56 @@
-# LOTUS — Modelo de Negocio (Freemium SaaS)
+# LOTUS — Modelo de negocio
 
-> Decisión del equipo: Freemium SaaS + take rate futuro. No pelear solo por basis points contra bancos.
+> Lotus cobra por **claridad y software**, no por ser la pasarela. Lotus recauda los cobros de los suscriptores en su cuenta de Mercado Pago, explica el neto de cada cobro y liquida a cada comercio su saldo.
 
-## Planes
-- **Starter $0:** 50 tx/mes, dashboard 12 meses, 1 link/QR,Fee 2,99%+$900 cuando haya procesador real ($0 en simulado).
-- **Grow $49k COP/mes:** tx ilimitadas, payouts instantáneos (+1% fee), facturación DIAN, suscripciones, multi-usuario, API keys.
-- **Scale 1,2% + custom:** hoteles/cadenas, split payments, conciliación multi-sede, SLA, onboarding blanco.
+Revisado el 8 dic 2026. Reemplaza el esquema anterior (Starter / Grow / Scale con take rate).
 
-## Ingresos adicionales
-- FX markup 1,5% USD→COP (freelancers).
-- Adelanto de payouts (factoring T+1 → instantáneo).
-- Add-on contable $99k/mes: certificado retenciones renta/ICA/IVA + export. contable.
+## Modelo activo: planes Gratis, Premium y Pro
 
-## Unit economics objetivo
-- CAC <$120k (SEO dev + agencias Shopify + alianzas hoteleras).
-- LTV >$1,2M, churn <4% mensual.
-- 1.000 Grow = $49M MRR sin contar take rate. Con take 0,8% sobre $9M USD TPV año 2 ≈ $270k net.
+| | **Gratis** | **Premium** | **Pro** |
+|---|---|---|---|
+| Precio mensual | $0 | $29.900 | $79.900 |
+| Precio anual (2 meses gratis) | — | $299.000 | $799.000 |
+| Links activos | 3 | Ilimitados | Ilimitados |
+| Suscriptores activos | 25 | 300 | Ilimitados |
+| Cobrado con Lotus al mes | Hasta $2.000.000 | Hasta $15.000.000 | Hasta $60.000.000 |
+| Cuándo se retira el dinero de cada cobro | A 14 días (T+14) | Elige el mismo día, 7 o 14 días | Elige el mismo día, 7 o 14 días |
+| Historial en el dashboard | 3 meses | Completo | Completo |
+| Checkout | Con «Cobrado con Lotus» | Logo propio | Logo propio |
+| Exportar a CSV y recordatorios por correo | — | Sí | Sí |
+| Usuarios del equipo | 1 | 1 | Hasta 5 |
+| Varias marcas o sedes | — | — | Sí |
+| Soporte | Correo | WhatsApp | WhatsApp prioritario |
 
-## Por qué gana vs. bancos
-Wompi/Bold cobran por transacción pero no explican el neto (comisión + IVA 19% + retenciones). Lotus cobra por **claridad + software**: dashboard que dice "de $150k te llegan $137k y por qué", links WhatsApp y API que sí documenta.
+Por encima de $60.000.000 al mes: **A medida** (cotización).
+
+Reglas:
+
+1. **Nunca se frenan los cobros a suscriptores que ya existen.** Al llegar a un límite de links o suscriptores, el comercio no puede crear links ni recibir altas nuevas hasta subir de plan o liberar cupo. Se avisa al 80 % y al 100 %.
+2. Si pasa el tope de monto cobrado, tiene un mes de gracia antes de que se le pida subir de plan.
+3. El plazo de retiro (T+X) lo elige el comercio y define la comisión de la pasarela de sus cobros nuevos. En Gratis es fijo a 14 días.
+4. El plan se descuenta del saldo por liquidar o se paga con una suscripción de Mercado Pago.
+5. **Durante la beta en sandbox todo es gratis**, con los límites de Premium. Los planes se muestran para medir intención de compra.
+6. Precios finales, sin IVA adicional mientras Lotus no sea responsable de IVA. Las funciones que aún no existen se muestran como «próximamente».
+
+## Modelo alterno (guardado): comisión por cuota
+
+1,5 % + $300 COP por cuota aprobada, facturado al comercio aparte. Gana más con comercios grandes, pero encarece mucho a los pequeños. Como Lotus recauda, se descontaría del saldo antes de liquidar. Está implementado en `src/lib/payments/billing.ts` y se activa cambiando el modelo activo.
+
+## Lo que cuesta la pasarela
+
+Mercado Pago descuenta su comisión en la cuenta de Lotus y Lotus la traslada al comercio sin margen. Suscripciones de Mercado Pago Colombia (tarifas publicadas), según el plazo de retiro: 3,29 % + $800 el mismo día, 2,99 % + $800 a 7 días, 2,79 % + $800 a 14 días, más IVA 19 % sobre la comisión, y las retenciones que apliquen. La herramienta de suscripciones es gratis. Lotus muestra la estimación antes de crear el link y la cifra real con cada cobro.
+
+## Por qué gana Lotus
+
+Mercado Pago, Wompi y Bold cobran por transacción pero no explican el neto (comisión, IVA 19 %, retenciones). Lotus dice «de $150.000 te llegan $137.000 y por qué», con links que se comparten por WhatsApp y suscriptores que se autogestionan.
+
+## Futuro (requiere la etapa C)
+
+Payouts, facturación DIAN, FX USD→COP, adelantos y add-on contable quedan fuera hasta operar con dinero real, y exigen aprobación aparte.
 
 ## Riesgos
-- Requiere licencia/agregación para mover dinero real → mitigación: operar como facilitador SaaS sobre Wompi en Beta.
-- Fraude PSE/account-takeover → 3DS + límites + monitoreo.
-- Dependencia rieles Bancolombia/Davivienda → multi-adquirencia en Scale.
+
+- Términos de la pasarela y tributación: recaudar en una sola cuenta por cuenta de terceros debe resolverse con Mercado Pago (producto de agregador o marketplace) y con asesoría contable antes de operar con dinero real.
+- Fraude y contracargos: llegan a la cuenta de Lotus; se descuentan del saldo del comercio afectado y se explican en el dashboard.
+- Liquidaciones: en la beta son manuales y simuladas.
+- Dependencia de una sola pasarela: el adaptador `PaymentProvider` permite sumar otra.

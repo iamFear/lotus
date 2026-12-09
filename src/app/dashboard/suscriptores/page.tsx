@@ -44,7 +44,7 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
     >
       <KpiGrid items={[
         { label: "Activos", value: num(counts("activa")), hint: "pagando ahora" },
-        { label: "Ingreso mensual recurrente", value: cop(totals.mrr), hint: "estimado, antes de comisión" },
+        { label: "Ingreso mensual recurrente", value: cop(totals.mrr), hint: "estimado, antes de comisiones" },
         { label: "Completados", value: num(counts("completada")), hint: "pagaron todas sus cuotas" },
         { label: "Cancelados", value: num(counts("cancelada")), hint: "dejaron de pagar" },
       ]} />

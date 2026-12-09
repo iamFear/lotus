@@ -42,9 +42,9 @@ export default async function LinksPage({ searchParams }: { searchParams: Promis
     >
       <KpiGrid items={[
         { label: "Suscriptores activos", value: num(totals.active), hint: "en todos tus links" },
-        { label: "Ingreso mensual recurrente", value: cop(totals.mrr), hint: "estimado, antes de comisión" },
+        { label: "Ingreso mensual recurrente", value: cop(totals.mrr), hint: "estimado, antes de comisiones" },
         { label: "Cobrado (bruto)", value: cop(totals.gross), hint: `${num(totals.charges)} cuotas aprobadas` },
-        { label: "Recibes (neto estimado)", value: cop(totals.net), hint: `comisión Lotus ${cop(totals.fees)}` },
+        { label: "Recibes (neto estimado)", value: cop(totals.net), hint: `comisiones ${cop(totals.fees)}` },
       ]} />
 
       <FilterChips

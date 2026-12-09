@@ -108,7 +108,7 @@ Verificación: `npm run lint`, `tsc --noEmit`, `npm test` (24/24), `npm run test
 
 ## Sprint 6 · Cobro COP en sandbox
 
-**Objetivo.** Crear un enlace de pago de prueba y ver el resultado confirmado en el dashboard. **Estimación.** 4–5 días una vez validado el contrato del proveedor. **Entrada.** Sprint 5 cerrado, ambiente sandbox disponible y flujo inicial elegido. Proveedor decidido: Wompi en sandbox, con el primer método disponible para pruebas y enlace compartible.
+**Objetivo.** Crear un enlace de pago de prueba y ver el resultado confirmado en el dashboard. **Estimación.** 4–5 días una vez validado el contrato del proveedor. **Entrada.** Sprint 5 cerrado, ambiente sandbox disponible y flujo inicial elegido. Proveedor decidido (8 dic): **Mercado Pago en sandbox**, con una sola cuenta de Mercado Pago de Lotus que recauda y liquida a los comercios (Wompi en pausa). El sprint se aprueba por entregas.
 
 | Orden | Tarea | Requisitos | Validación de cierre |
 |---|---|---|---|
@@ -116,6 +116,10 @@ Verificación: `npm run lint`, `tsc --noEmit`, `npm test` (24/24), `npm run test
 | 2 | Crear el cobro en el servidor y abrir el checkout alojado del entorno de pruebas. | B-05 | Probar monto válido, monto inválido, sesión ausente y enlace compartible con etiqueta sandbox. |
 | 3 | Recibir y verificar los eventos del proveedor. Aplicar actualización y proyección idempotentes, con registros de procesamiento que permitan seguimiento por referencia. | B-06, B-07 | Probar eventos aprobado, fallido, repetido, concurrente, fuera de orden, inválido y con monto o referencia no coincidente. Simular un fallo parcial y reintentar. |
 | 4 | Mostrar el pago confirmado en el dashboard y demostrar el circuito completo con dos comercios. | B-07 | Un pago aprobado produce una sola fila visible al comercio correcto. La referencia permite seguir el caso desde creación hasta tablero. |
+
+**Entrega 0 · Modelo de fondos y precios (8 dic, hecha).** Recaudo central en una sola cuenta de Mercado Pago; la comisión de la pasarela se traslada al comercio sin margen. Se retira la tarifa 4,49 % + $1.200. La vista previa (B-09) y el proveedor `mock` estiman la comisión de Mercado Pago (3,29 % + $800 + IVA 19 %, liberación inmediata) en `src/lib/payments/fees.ts`. Los dos modelos de cobro de Lotus viven en `src/lib/payments/billing.ts`: planes por monto cobrado (activo) y 1,5 % + $300 por cuota (alterno). Evidencia: `npm run lint` y `tsc --noEmit` sin errores; `npm test` 26/26 (incluye 100.000 → 4.867, 1.500 → 1.011, bordes de tramos en 3 M, 20 M y 80 M, y comisión total menor que la cuota mínima en ambos modelos); `npm run build` correcto. No se recorrió en navegador con cuenta real: el login real en local sigue bloqueado por hCaptcha.
+
+**Entrega 0b · Planes Gratis, Premium y Pro (8 dic, hecha).** `src/lib/payments/billing.ts` define los tres planes y A medida con sus límites (links, suscriptores, monto cobrado al mes, funciones), la regla de límites para crear links o altas nuevas con aviso al 80 % (`checkPlanLimit`; nunca detiene cobros existentes) y el plazo de retiro T+X (Gratis solo a 14 días). `src/lib/payments/fees.ts` estima la comisión de Mercado Pago por plazo (3,29 % / 2,99 % / 2,79 % + $800 + IVA). La vista previa del link deja elegir el plazo. En la beta todos tienen los límites de Premium (`BETA_EFFECTIVE_PLAN`). Los límites aún no se aplican en las acciones del servidor: eso entra con la página de plan (B-23). Evidencia: lint y `tsc --noEmit` sin errores, `npm test` 30/30 (100.000 → 4.867 / 4.510 / 4.272 según plazo; bordes de tramos en 2 M, 15 M y 60 M; límites de Gratis y Premium), `npm run build` correcto.
 
 **Demo de cierre.** Un comercio crea y comparte un enlace COP de prueba, completa el checkout y encuentra la transacción una sola vez en el tablero tras recibir el evento. Los métodos adicionales quedan sujetos a disponibilidad y a una entrega trazable.
 
