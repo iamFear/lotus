@@ -6,6 +6,7 @@ import Script from "next/script";
 import { CalendarX, CircleAlert, Loader2, ShieldCheck } from "lucide-react";
 import { subscribeWithCardAction, type CardCheckoutResult } from "@/app/p/[slug]/actions";
 import { AuthField } from "@/components/AuthField";
+import { normalizeEmail } from "@/lib/auth/validation";
 import type { PayerFieldErrors } from "@/lib/checkout/payer";
 import { cop } from "@/lib/format";
 
@@ -36,6 +37,8 @@ export function CardCheckout({ slug, amountCop, publicKey, sandbox }: { slug: st
   const [fieldErrors, setFieldErrors] = useState<PayerFieldErrors>({});
   const [values, setValues] = useState({ name: "", email: "", phone: "", website: "" });
   const [terms, setTerms] = useState(false);
+  // Correo válido ya fijado en el Brick (al tenerlo, el Brick oculta su propio campo de correo).
+  const [brickEmail, setBrickEmail] = useState<string | null>(null);
 
   // El callback del Brick se crea una vez: lee siempre los últimos valores desde refs.
   const latest = useRef({ values, terms });
@@ -62,9 +65,20 @@ export function CardCheckout({ slug, amountCop, publicKey, sandbox }: { slug: st
     let controller: BrickController | undefined;
     const mp = new window.MercadoPago(publicKey, { locale: "es-CO" });
     mp.bricks().create("cardPayment", CONTAINER_ID, {
-      initialization: { amount: amountCop },
+      initialization: brickEmail ? { amount: amountCop, payer: { email: brickEmail } } : { amount: amountCop },
       customization: {
-        visual: { texts: { formSubmit: `Suscribirme y pagar ${cop(amountCop)}` } },
+        visual: {
+          texts: { formSubmit: `Suscribirme y pagar ${cop(amountCop)}` },
+          style: {
+            customVariables: {
+              baseColor: "#7C3AED",
+              baseColorFirstVariant: "#5B21B6",
+              baseColorSecondVariant: "#4C1D95",
+              borderRadiusMedium: "12px",
+              borderRadiusLarge: "12px",
+            },
+          },
+        },
         paymentMethods: { minInstallments: 1, maxInstallments: 1 },
       },
       callbacks: {
@@ -102,9 +116,18 @@ export function CardCheckout({ slug, amountCop, publicKey, sandbox }: { slug: st
       if (cancelled) c.unmount(); else controller = c;
     }).catch(() => { if (!cancelled) setLoadError(true); });
     return () => { cancelled = true; controller?.unmount(); };
-  }, [sdkReady, publicKey, amountCop, slug, router, fail]);
+  }, [sdkReady, publicKey, amountCop, slug, router, fail, brickEmail]);
 
   const set = (k: keyof typeof values) => (e: React.ChangeEvent<HTMLInputElement>) => setValues((s) => ({ ...s, [k]: e.target.value }));
+  // Al salir del campo de correo con uno válido y distinto, se recrea el Brick con ese correo.
+  // (El pagador toca el Brick después de este campo, así que el blur ocurre antes de enviar.)
+  const syncBrickEmail = () => {
+    const valid = normalizeEmail(values.email);
+    if (!valid || valid === brickEmail || phase === "processing" || phase === "confirming") return;
+    setBrickEmail(valid);
+    setBrickReady(false);
+    setPhase("loading");
+  };
   const busy = phase === "processing" || phase === "confirming";
 
   return (
@@ -120,7 +143,7 @@ export function CardCheckout({ slug, amountCop, publicKey, sandbox }: { slug: st
 
       <AuthField label="Nombre completo" name="name" id="name" autoComplete="name" enterKeyHint="next" required value={values.name} onChange={set("name")} error={fieldErrors.name} disabled={busy} />
       <AuthField label="Correo" name="email" id="email" type="email" autoComplete="email" inputMode="email" enterKeyHint="next"
-        autoCapitalize="none" autoCorrect="off" spellCheck={false} required value={values.email} onChange={set("email")} error={fieldErrors.email} disabled={busy}
+        autoCapitalize="none" autoCorrect="off" spellCheck={false} required value={values.email} onChange={set("email")} onBlur={syncBrickEmail} error={fieldErrors.email} disabled={busy}
         hint={sandbox ? "En modo de prueba, el correo del comprador de prueba de Mercado Pago." : "Aquí te enviaremos el recibo de cada cuota."} />
       <AuthField label="Celular (opcional)" name="phone" id="phone" type="tel" autoComplete="tel" inputMode="tel" enterKeyHint="next" value={values.phone} onChange={set("phone")} error={fieldErrors.phone} disabled={busy}
         placeholder="300 123 4567" />
