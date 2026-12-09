@@ -25,8 +25,8 @@ export interface LotusPlan {
   maxMonthlyCop: number | null;
   /** Meses de historial visibles; null = completo. */
   historyMonths: number | null;
-  /** Plazos de liberación que el plan permite elegir. */
-  releaseTerms: readonly ReleaseTerm[];
+  /** Cuándo puede retirar el comercio. No cambia la comisión: todos pagan la tarifa del mismo día. */
+  releaseTerm: ReleaseTerm;
   customBranding: boolean;
   csvExport: boolean;
   emailReminders: boolean;
@@ -39,25 +39,25 @@ export const LOTUS_PLANS: readonly LotusPlan[] = [
   {
     id: "gratis", nombre: "Gratis", priceCop: 0,
     maxActiveLinks: 3, maxActiveSubscribers: 25, maxMonthlyCop: 2_000_000, historyMonths: 3,
-    releaseTerms: ["t14"], customBranding: false, csvExport: false, emailReminders: false,
+    releaseTerm: "t14", customBranding: false, csvExport: false, emailReminders: false,
     teamSeats: 1, multiBrand: false, support: "correo",
   },
   {
     id: "premium", nombre: "Premium", priceCop: 29_900, annualPriceCop: 299_000,
     maxActiveLinks: null, maxActiveSubscribers: 300, maxMonthlyCop: 15_000_000, historyMonths: null,
-    releaseTerms: ["t0", "t7", "t14"], customBranding: true, csvExport: true, emailReminders: true,
+    releaseTerm: "t0", customBranding: true, csvExport: true, emailReminders: true,
     teamSeats: 1, multiBrand: false, support: "whatsapp",
   },
   {
     id: "pro", nombre: "Pro", priceCop: 79_900, annualPriceCop: 799_000,
     maxActiveLinks: null, maxActiveSubscribers: null, maxMonthlyCop: 60_000_000, historyMonths: null,
-    releaseTerms: ["t0", "t7", "t14"], customBranding: true, csvExport: true, emailReminders: true,
+    releaseTerm: "t0", customBranding: true, csvExport: true, emailReminders: true,
     teamSeats: 5, multiBrand: true, support: "whatsapp_prioritario",
   },
   {
     id: "a_medida", nombre: "A medida", priceCop: null,
     maxActiveLinks: null, maxActiveSubscribers: null, maxMonthlyCop: null, historyMonths: null,
-    releaseTerms: ["t0", "t7", "t14"], customBranding: true, csvExport: true, emailReminders: true,
+    releaseTerm: "t0", customBranding: true, csvExport: true, emailReminders: true,
     teamSeats: null, multiBrand: true, support: "dedicado",
   },
 ];
@@ -81,17 +81,9 @@ export function planForMonthlyVolume(monthlyCop: number): LotusPlan {
   return LOTUS_PLANS[LOTUS_PLANS.length - 1];
 }
 
-/** Plazos de liberación que permite el plan. */
-export function allowedReleaseTerms(planId: PlanId): readonly ReleaseTerm[] {
-  return getPlan(planId).releaseTerms;
-}
-
-/** Plazo efectivo: el pedido si el plan lo permite; si no, el más largo permitido (Gratis → siempre t14). */
-export function effectiveReleaseTerm(planId: PlanId, wanted: ReleaseTerm): ReleaseTerm {
-  const allowed = allowedReleaseTerms(planId);
-  if (allowed.includes(wanted)) return wanted;
-  const order: ReleaseTerm[] = ["t0", "t7", "t14"];
-  return [...allowed].sort((a, b) => order.indexOf(b) - order.indexOf(a))[0];
+/** Plazo de retiro del plan: Gratis a 14 días; Premium, Pro y A medida el mismo día. */
+export function releaseTermForPlan(planId: PlanId): ReleaseTerm {
+  return getPlan(planId).releaseTerm;
 }
 
 export interface PlanLimitCheck {
@@ -147,13 +139,13 @@ export interface ChargeBreakdown {
   netCop: number;
 }
 
-/** Desglose de un cobro: comisión estimada de la pasarela (según plazo) + Lotus (si aplica) y neto. */
+/** Desglose de un cobro: comisión estimada de la pasarela (única, tarifa del mismo día) + Lotus (si aplica) y neto. */
 export function chargeBreakdown(
   amountCop: number,
-  opts: { model?: BillingModel; term?: ReleaseTerm } = {},
+  opts: { model?: BillingModel } = {},
 ): ChargeBreakdown {
-  const { model = ACTIVE_BILLING_MODEL, term = "t0" } = opts;
-  const gatewayFeeCop = mpFeeEstimate(amountCop, term);
+  const { model = ACTIVE_BILLING_MODEL } = opts;
+  const gatewayFeeCop = mpFeeEstimate(amountCop);
   const lotusFeeCop = lotusFeePerCharge(amountCop, model);
   const totalFeeCop = gatewayFeeCop + lotusFeeCop;
   return { amountCop, gatewayFeeCop, lotusFeeCop, totalFeeCop, netCop: amountCop - totalFeeCop };

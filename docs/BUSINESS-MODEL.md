@@ -13,7 +13,7 @@ Revisado el 8 dic 2026. Reemplaza el esquema anterior (Starter / Grow / Scale co
 | Links activos | 3 | Ilimitados | Ilimitados |
 | Suscriptores activos | 25 | 300 | Ilimitados |
 | Cobrado con Lotus al mes | Hasta $2.000.000 | Hasta $15.000.000 | Hasta $60.000.000 |
-| Cuándo se retira el dinero de cada cobro | A 14 días (T+14) | Elige el mismo día, 7 o 14 días | Elige el mismo día, 7 o 14 días |
+| Cuándo se retira el dinero de cada cobro | A 14 días (T+14) | El mismo día (T+0) | El mismo día (T+0) |
 | Historial en el dashboard | 3 meses | Completo | Completo |
 | Checkout | Con «Cobrado con Lotus» | Logo propio | Logo propio |
 | Exportar a CSV y recordatorios por correo | — | Sí | Sí |
@@ -27,7 +27,7 @@ Reglas:
 
 1. **Nunca se frenan los cobros a suscriptores que ya existen.** Al llegar a un límite de links o suscriptores, el comercio no puede crear links ni recibir altas nuevas hasta subir de plan o liberar cupo. Se avisa al 80 % y al 100 %.
 2. Si pasa el tope de monto cobrado, tiene un mes de gracia antes de que se le pida subir de plan.
-3. El plazo de retiro (T+X) lo elige el comercio y define la comisión de la pasarela de sus cobros nuevos. En Gratis es fijo a 14 días.
+3. Retirar el mismo día (T+0) es función de Premium y Pro. En Gratis el dinero de cada cobro se puede retirar a los 14 días. El plazo no cambia la comisión: Lotus guarda el dinero hasta que se cumple.
 4. El plan se descuenta del saldo por liquidar o se paga con una suscripción de Mercado Pago.
 5. **Durante la beta en sandbox todo es gratis**, con los límites de Premium. Los planes se muestran para medir intención de compra.
 6. Precios finales, sin IVA adicional mientras Lotus no sea responsable de IVA. Las funciones que aún no existen se muestran como «próximamente».
@@ -38,7 +38,7 @@ Reglas:
 
 ## Lo que cuesta la pasarela
 
-Mercado Pago descuenta su comisión en la cuenta de Lotus y Lotus la traslada al comercio sin margen. Suscripciones de Mercado Pago Colombia (tarifas publicadas), según el plazo de retiro: 3,29 % + $800 el mismo día, 2,99 % + $800 a 7 días, 2,79 % + $800 a 14 días, más IVA 19 % sobre la comisión, y las retenciones que apliquen. La herramienta de suscripciones es gratis. Lotus muestra la estimación antes de crear el link y la cifra real con cada cobro.
+Mercado Pago descuenta su comisión en la cuenta de Lotus y Lotus la traslada al comercio sin margen. La cuenta de Lotus recibe el dinero el mismo día, así que todos los cobros pagan la tarifa de Suscripciones de Mercado Pago Colombia del mismo día: 3,29 % + $800 por cobro, más IVA 19 % sobre la comisión, y las retenciones que apliquen (en la fuente e ICA según la ciudad). El monto mínimo por cuota es $1.600. La herramienta de suscripciones es gratis. Lotus muestra la estimación antes de crear el link y la cifra real con cada cobro.
 
 ## Por qué gana Lotus
 
