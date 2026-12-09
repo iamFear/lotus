@@ -60,7 +60,7 @@ npm run build
 - **Next.js se queda** como framework de la app (no se migra).
 - **Proveedor de pagos: Mercado Pago en sandbox** (8 dic: el dueño del proyecto ya tiene cuenta; Wompi, elegido el 4 dic porque no había cuenta de Mercado Pago, queda en pausa). El modelo de fondos (recaudo central o cuenta propia de cada comercio por OAuth) se decide en la entrega MP-00 del vault antes de escribir código.
 - **Tarjetas:** Lotus nunca toca el número. El componente seguro de la pasarela tokeniza la tarjeta y el servidor solo recibe un token de un solo uso. Llaves privadas solo en variables de entorno del servidor. Detalle en la nota del vault.
-- **Una sola cuenta receptora** de Wompi: por ahora la del dueño del proyecto. Las transferencias a los comercios se registran a mano. Dinero real exige aprobación aparte (etapa C).
+- **Cuenta receptora:** pendiente de MP-00 (la recomendación es que cada comercio cobre en su propia cuenta de Mercado Pago). Dinero real exige aprobación aparte (etapa C).
 - **21st.dev** (MCP y CLI) se usa para el desarrollo de la interfaz.
 - **Las cuentas nuevas empiezan vacías**: sin transacciones ni datos sintéticos. Solo la cuenta demo (`demo@lotus.co`) conserva el seed determinista. Esto resuelve la pregunta abierta sobre el dataset sintético para cuentas de Supabase.
 - **La bóveda de Obsidian** es la de notas del proyecto y se mantiene al día junto con `docs/`. Vive **fuera del repo**, en `~/Documents/Lotus-privado/Lotus Obsidian/`, y no se versiona (`Lotus Obsidian/` sigue en `.gitignore` por si alguien la copia dentro). Ahí están el sprint en curso y sus aprobaciones (`Sprint 6 Mercado Pago/`).
