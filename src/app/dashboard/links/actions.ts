@@ -6,6 +6,9 @@ import { requireMerchant } from "@/lib/links/server";
 import { parseLinkInput, TITLE_MAX, type LinkFieldErrors } from "@/lib/links/model";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { cancelSubscriptionById, chargeNextInstallment } from "@/lib/checkout/charges";
+import { merchantMayActivateLinks } from "@/lib/payouts/server";
+
+const NEEDS_PAYOUT_ACCOUNT = "Antes de activar links registra tus datos de liquidación en Ajustes: ahí te enviaremos tu dinero.";
 
 export interface LinkFormState {
   error?: string;
@@ -28,6 +31,8 @@ export async function createLinkAction(_prev: LinkFormState, form: FormData): Pr
   const { title, description, amountCop, frequency, installments } = parsed.value;
 
   const { sb, userId } = await requireMerchant();
+  // B-16: con un proveedor real, un link solo se activa si el comercio registró dónde recibir su dinero.
+  if (!(await merchantMayActivateLinks(sb))) return { values, error: NEEDS_PAYOUT_ACCOUNT };
   // La base genera el slug aleatorio; si choca (muy improbable) se reintenta.
   for (let attempt = 0; attempt < 3; attempt++) {
     const { data, error } = await sb
@@ -50,6 +55,7 @@ export async function setLinkStatusAction(form: FormData): Promise<void> {
   const status = form.get("status");
   if (!isUuid(id) || (status !== "activo" && status !== "pausado" && status !== "archivado")) return;
   const { sb } = await requireMerchant();
+  if (status === "activo" && !(await merchantMayActivateLinks(sb))) redirect("/dashboard/ajustes?falta=liquidacion");
   await sb.from("payment_links").update({ status }).eq("id", id); // RLS: solo los suyos
   revalidatePath("/dashboard/links");
   revalidatePath(`/dashboard/links/${id}`);
@@ -79,6 +85,7 @@ export async function duplicateLinkAction(form: FormData): Promise<void> {
   const id = form.get("id");
   if (!isUuid(id)) return;
   const { sb, userId } = await requireMerchant();
+  if (!(await merchantMayActivateLinks(sb))) redirect("/dashboard/ajustes?falta=liquidacion");
   const { data: src } = await sb
     .from("payment_links")
     .select("title, description, amount_cop, frequency, installments")
