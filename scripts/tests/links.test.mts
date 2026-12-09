@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  buildSchedule, dueAt, monthlyEquivalent, nextChargeAfter, parseCop, parseLinkInput, summarizeTerms,
+  AMOUNT_MIN, buildSchedule, dueAt, monthlyEquivalent, nextChargeAfter, parseCop, parseLinkInput, summarizeTerms,
 } from "../../src/lib/links/model.ts";
 
 const form = (o: Record<string, string>) => {
@@ -24,14 +24,20 @@ test("parseLinkInput valida y normaliza", () => {
   assert.ok(ok.ok);
   assert.deepEqual(ok.value, { title: "Plan mensual", description: "hola\nmundo", amountCop: 50000, frequency: "mensual", installments: 6 });
 
-  const open = parseLinkInput(form({ title: "X", amount: "1500", frequency: "anual", duration: "open", installments: "999" }));
+  const open = parseLinkInput(form({ title: "X", amount: "1600", frequency: "anual", duration: "open", installments: "999" }));
   assert.ok(open.ok);
   assert.equal(open.value.installments, null); // «hasta que cancele» ignora el número
   assert.equal(open.value.description, null);
 });
 
+test("monto mínimo por cuota: 1.599 inválido, 1.600 válido", () => {
+  assert.equal(AMOUNT_MIN, 1_600);
+  assert.ok(!parseLinkInput(form({ title: "X", amount: "1599", frequency: "mensual", duration: "open" })).ok);
+  assert.ok(parseLinkInput(form({ title: "X", amount: "1600", frequency: "mensual", duration: "open" })).ok);
+});
+
 test("parseLinkInput reporta cada campo inválido", () => {
-  const bad = parseLinkInput(form({ title: "", amount: "1.499", frequency: "diaria", duration: "fixed", installments: "121" }));
+  const bad = parseLinkInput(form({ title: "", amount: "1.599", frequency: "diaria", duration: "fixed", installments: "121" }));
   assert.ok(!bad.ok);
   assert.deepEqual(Object.keys(bad.errors).sort(), ["amount", "frequency", "installments", "title"]);
   assert.ok(!parseLinkInput(form({ title: "X", amount: "20.000.001", frequency: "mensual", duration: "open" })).ok);

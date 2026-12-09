@@ -30,7 +30,7 @@ export const FREQUENCIES: Record<Frequency, FrequencyInfo> = {
 };
 export const FREQUENCY_KEYS = Object.keys(FREQUENCIES) as Frequency[];
 
-export const AMOUNT_MIN = 1_500;
+export const AMOUNT_MIN = 1_600;
 export const AMOUNT_MAX = 20_000_000;
 export const INSTALLMENTS_MAX = 120;
 export const TITLE_MAX = 80;

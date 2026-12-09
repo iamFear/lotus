@@ -9,8 +9,8 @@ import {
   AMOUNT_MAX, AMOUNT_MIN, DESCRIPTION_MAX, FREQUENCIES, FREQUENCY_KEYS, INSTALLMENTS_MAX, TITLE_MAX,
   isFrequency, monthlyEquivalent, parseCop, summarizeTerms, type Frequency,
 } from "@/lib/links/model";
-import { ACTIVE_BILLING_MODEL, chargeBreakdown } from "@/lib/payments/billing";
-import { RELEASE_TERMS, type ReleaseTerm } from "@/lib/payments/fees";
+import { ACTIVE_BILLING_MODEL, BETA_EFFECTIVE_PLAN, chargeBreakdown, releaseTermForPlan } from "@/lib/payments/billing";
+import { MP_PERCENT_BPS, RELEASE_TERMS } from "@/lib/payments/fees";
 import { cop } from "@/lib/format";
 
 const PRESET_CHARGES = [3, 6, 12, 24];
@@ -26,7 +26,6 @@ export function LinkForm({ merchantName }: { merchantName: string }) {
   const [frequency, setFrequency] = useState<Frequency>(isFrequency(v.frequency) ? v.frequency : "mensual");
   const [fixed, setFixed] = useState(v.duration !== "open");
   const [installments, setInstallments] = useState(v.installments ?? "6");
-  const [term, setTerm] = useState<ReleaseTerm>("t0");
 
   const amountCop = parseCop(amount);
   const n = /^\d+$/.test(installments) ? Number(installments) : NaN;
@@ -39,9 +38,9 @@ export function LinkForm({ merchantName }: { merchantName: string }) {
     merchantName,
   };
   const terms = summarizeTerms(preview);
-  const breakdown = validAmount ? chargeBreakdown(amountCop, { term }) : null;
-  const termInfo = RELEASE_TERMS.find((x) => x.id === term) ?? RELEASE_TERMS[0];
-  const percentLabel = (termInfo.percentBps / 100).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const breakdown = validAmount ? chargeBreakdown(amountCop) : null;
+  const termInfo = RELEASE_TERMS.find((x) => x.id === releaseTermForPlan(BETA_EFFECTIVE_PLAN)) ?? RELEASE_TERMS[0];
+  const percentLabel = (MP_PERCENT_BPS / 100).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const gatewayFee = breakdown?.gatewayFeeCop ?? 0;
   const lotusFee = breakdown?.lotusFeeCop ?? 0;
   const net = breakdown?.netCop ?? 0;
@@ -131,21 +130,13 @@ export function LinkForm({ merchantName }: { merchantName: string }) {
         </section>
         <section aria-label="Cuánto recibes" className="rounded-2xl bg-white p-4 shadow-sm sm:p-5 ring-1 ring-[#D9D3F0]">
           <h2 className="font-bold">Lo que recibes (estimado)</h2>
-          <div className="mt-3">
-            <p id="release-term-label" className="text-sm font-semibold">Plazo para retirar</p>
-            <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-labelledby="release-term-label">
-              {RELEASE_TERMS.map((t) => (
-                <button key={t.id} type="button" onClick={() => setTerm(t.id)} aria-pressed={term === t.id}
-                  className={`min-h-11 rounded-lg px-2 text-sm font-semibold ring-1 ${term === t.id ? "bg-[#7C3AED] text-white ring-[#7C3AED]" : "text-[#5B21B6] ring-[#C9C2E8] hover:bg-[#F5F3FF]"}`}>
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <p className="mt-1 text-sm text-slate-700">
+            {termInfo.days === 0 ? "Retiras el mismo día." : `Retiras a ${termInfo.days} días.`}
+          </p>
           {validAmount ? (
             <dl className="mt-3 space-y-1.5 text-sm">
               <div className="flex justify-between"><dt className="text-slate-700">Cobro al cliente</dt><dd className="whitespace-nowrap font-semibold">{cop(amountCop)}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-700">Comisión Mercado Pago (estimada, con IVA) · {termInfo.label.toLowerCase()}</dt><dd className="whitespace-nowrap font-semibold">− {cop(gatewayFee)}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-700">Comisión Mercado Pago (estimada, con IVA)</dt><dd className="whitespace-nowrap font-semibold">− {cop(gatewayFee)}</dd></div>
               <div className="flex justify-between"><dt className="text-slate-700">Lotus</dt><dd className="whitespace-nowrap font-semibold">{ACTIVE_BILLING_MODEL === "plan" ? "$0 · gratis en la beta" : `− ${cop(lotusFee)}`}</dd></div>
               <div className="flex justify-between border-t border-slate-100 pt-1.5"><dt className="font-bold">Recibes por cuota</dt><dd className="whitespace-nowrap font-extrabold text-[#5B21B6]">{cop(net)}</dd></div>
               {fixed && validInstallments && (
@@ -157,7 +148,7 @@ export function LinkForm({ merchantName }: { merchantName: string }) {
             <p className="mt-2 text-sm text-slate-700">Escribe el valor de la cuota para ver cuánto te llega.</p>
           )}
           <p className="mt-3 text-xs text-slate-600">
-            Estimado con la tarifa de Mercado Pago para el plazo elegido ({percentLabel} % + $800 + IVA). En el plan Gratis el plazo es a 14 días. Las retenciones dependen de tu régimen; la cifra real llega con cada cobro. Duración total: {terms.durationLabel.toLowerCase()}.
+            Estimado con la tarifa de Mercado Pago ({percentLabel} % + $800 + IVA), igual en todos los planes. El plazo de retiro solo dice cuándo puedes retirar; en el plan Gratis es a 14 días. Las retenciones dependen de tu régimen; la cifra real llega con cada cobro. Duración total: {terms.durationLabel.toLowerCase()}.
           </p>
         </section>
       </div>

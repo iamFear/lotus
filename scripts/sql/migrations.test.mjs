@@ -41,8 +41,9 @@ const link = (await as("authenticated", A, () => db.query(
 console.log("link:", link);
 assert.equal(Number(link.total_cop), 150000);
 assert.match(link.slug, /^[0-9a-f]{10}$/);
-const open = (await as("authenticated", A, () => db.query(`insert into public.payment_links (user_id,title,amount_cop,frequency) values ('${A}','Sin fin',1500,'anual') returning total_cop`))).rows[0];
+const open = (await as("authenticated", A, () => db.query(`insert into public.payment_links (user_id,title,amount_cop,frequency) values ('${A}','Sin fin',1600,'anual') returning total_cop`))).rows[0];
 assert.equal(open.total_cop, null);
+await denied("authenticated", A, `insert into public.payment_links (user_id,title,amount_cop,frequency) values ('${A}','Bajo mínimo',1599,'anual')`, "mínimo por cuota 1.600");
 
 // --- aislamiento y privilegios ---
 await denied("authenticated", A, `insert into public.payment_links (user_id,title,amount_cop,frequency) values ('${B}','Ajeno',5000,'mensual')`, "A no inserta links de B");

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { RELEASE_TERMS, mpFeeEstimate } from "../../src/lib/payments/fees.ts";
 import {
-  ACTIVE_BILLING_MODEL, BETA_EFFECTIVE_PLAN, BETA_FREE, chargeBreakdown, checkPlanLimit, effectiveReleaseTerm,
-  getPlan, monthlyVolumeStatus, perChargeLotusFee, planForMonthlyVolume,
+  ACTIVE_BILLING_MODEL, BETA_EFFECTIVE_PLAN, BETA_FREE, chargeBreakdown, checkPlanLimit,
+  getPlan, monthlyVolumeStatus, perChargeLotusFee, planForMonthlyVolume, releaseTermForPlan,
 } from "../../src/lib/payments/billing.ts";
 import { mockProvider } from "../../src/lib/payments/mock.ts";
 import { getPaymentProvider } from "../../src/lib/payments/index.ts";
@@ -12,7 +12,7 @@ import { parseCheckout } from "../../src/lib/checkout/payer.ts";
 
 test("mpFeeEstimate: 3,29 % + $800 + IVA 19 %, un solo redondeo al peso", () => {
   assert.equal(mpFeeEstimate(100_000), 4_867);
-  assert.equal(mpFeeEstimate(1_500), 1_011);
+  assert.equal(mpFeeEstimate(1_600), 1_015); // (526_400+8_000_000)*119 = 1_014_641_600 → +500_000 → 1_015_141_600/1e6
   assert.equal(mpFeeEstimate(50_000), 2_910); // (16_450_000+8_000_000)*119 = 2_909_550_000 → +500_000 → 2_910_050_000/1e6
   for (const bad of [0, -1, 10.5, Number.NaN]) assert.throws(() => mpFeeEstimate(bad), RangeError);
 });
@@ -24,13 +24,10 @@ test("perChargeLotusFee: 1,5 % + $300 por cuota aprobada", () => {
   for (const bad of [0, -1, 10.5, Number.NaN]) assert.throws(() => perChargeLotusFee(bad), RangeError);
 });
 
-test("mpFeeEstimate por plazo de liberación (3,29 % / 2,99 % / 2,79 % + $800 + IVA)", () => {
-  assert.equal(mpFeeEstimate(100_000, "t0"), 4_867);
-  assert.equal(mpFeeEstimate(100_000, "t7"), 4_510); // (29_900_000+8_000_000)*119 = 4_510_100_000
-  assert.equal(mpFeeEstimate(100_000, "t14"), 4_272); // (27_900_000+8_000_000)*119 = 4_272_100_000
-  assert.equal(mpFeeEstimate(100_000), mpFeeEstimate(100_000, "t0"));
-  assert.deepEqual(RELEASE_TERMS.map((t) => t.percentBps), [329, 299, 279]);
-  assert.throws(() => mpFeeEstimate(100_000, "t30" as never), RangeError);
+test("el plazo de retiro no cambia la comisión: tabla de plazos solo con días y etiqueta", () => {
+  assert.deepEqual(RELEASE_TERMS.map((t) => [t.id, t.days]), [["t0", 0], ["t14", 14]]);
+  assert.equal(mpFeeEstimate(100_000), 4_867);
+  assert.equal(mpFeeEstimate(50_000), 2_910);
 });
 
 test("planForMonthlyVolume respeta el límite superior inclusivo de cada tramo", () => {
@@ -59,11 +56,9 @@ test("checkPlanLimit: crear uno más, con aviso al 80 %", () => {
   }
 });
 
-test("effectiveReleaseTerm y allowedReleaseTerms según plan", () => {
-  assert.equal(effectiveReleaseTerm("gratis", "t0"), "t14");
-  assert.equal(effectiveReleaseTerm("gratis", "t7"), "t14");
-  assert.equal(effectiveReleaseTerm("premium", "t7"), "t7");
-  assert.equal(effectiveReleaseTerm("pro", "t0"), "t0");
+test("releaseTermForPlan: Gratis t14; Premium, Pro y A medida t0", () => {
+  assert.equal(releaseTermForPlan("gratis"), "t14");
+  for (const id of ["premium", "pro", "a_medida"] as const) assert.equal(releaseTermForPlan(id), "t0");
 });
 
 test("planes: datos y beta", () => {
@@ -79,21 +74,18 @@ test("planes: datos y beta", () => {
 test("chargeBreakdown: la comisión nunca iguala el cobro y el neto = cobro − comisiones", () => {
   assert.equal(ACTIVE_BILLING_MODEL, "plan");
   for (const model of ["plan", "por_cobro"] as const) {
-    for (const term of ["t0", "t7", "t14"] as const) {
-      for (const a of [1_500, 1_501, 20_000_000]) {
-        const b = chargeBreakdown(a, { model, term });
-        assert.ok(b.totalFeeCop >= 0 && b.totalFeeCop < a, `${model} ${term} ${a}`);
-        assert.equal(b.netCop, a - b.totalFeeCop);
-        assert.equal(b.totalFeeCop, b.gatewayFeeCop + b.lotusFeeCop);
-      }
+    for (const a of [1_600, 1_601, 20_000_000]) {
+      const b = chargeBreakdown(a, { model });
+      assert.ok(b.totalFeeCop >= 0 && b.totalFeeCop < a, `${model} ${a}`);
+      assert.equal(b.netCop, a - b.totalFeeCop);
+      assert.equal(b.totalFeeCop, b.gatewayFeeCop + b.lotusFeeCop);
     }
   }
   assert.equal(chargeBreakdown(100_000, { model: "plan" }).lotusFeeCop, 0);
   assert.equal(chargeBreakdown(100_000, { model: "plan" }).totalFeeCop, 4_867);
-  assert.equal(chargeBreakdown(100_000, { model: "plan", term: "t14" }).totalFeeCop, 4_272);
   assert.equal(chargeBreakdown(100_000, { model: "por_cobro" }).lotusFeeCop, 1_800);
   assert.equal(chargeBreakdown(100_000, { model: "por_cobro" }).netCop, 100_000 - 4_867 - 1_800);
-  assert.deepEqual(chargeBreakdown(100_000), chargeBreakdown(100_000, { model: ACTIVE_BILLING_MODEL, term: "t0" }));
+  assert.deepEqual(chargeBreakdown(100_000), chargeBreakdown(100_000, { model: ACTIVE_BILLING_MODEL }));
 });
 
 test("el proveedor mock aprueba, rechaza bajo pedido y no repite referencias", async () => {
