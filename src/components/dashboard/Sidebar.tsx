@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { LayoutDashboard, Link as LinkIcon, Users } from "lucide-react";
+import { LayoutDashboard, Link as LinkIcon, Settings, Users } from "lucide-react";
 import { signOutAction } from "@/app/auth/actions";
 
-export type NavKey = "resumen" | "links" | "suscriptores";
+export type NavKey = "resumen" | "links" | "suscriptores" | "ajustes";
 
-interface Item { key: NavKey | "pagos" | "payouts" | "ajustes"; label: string; href?: string; needsAccount?: boolean; Icon?: typeof Users }
+interface Item { key: NavKey | "pagos" | "payouts"; label: string; href?: string; needsAccount?: boolean; Icon?: typeof Users }
 
 const ITEMS: Item[] = [
   { key: "resumen", label: "Resumen", href: "/dashboard", Icon: LayoutDashboard },
@@ -14,7 +14,7 @@ const ITEMS: Item[] = [
   { key: "suscriptores", label: "Suscriptores", href: "/dashboard/suscriptores", needsAccount: true, Icon: Users },
   { key: "pagos", label: "Pagos" },
   { key: "payouts", label: "Payouts" },
-  { key: "ajustes", label: "Ajustes" },
+  { key: "ajustes", label: "Ajustes y saldo", href: "/dashboard/ajustes", needsAccount: true, Icon: Settings },
 ];
 
 function itemState(item: Item, demo: boolean) {

@@ -156,4 +156,98 @@ console.log("  ✓ restricciones de datos (y la descripción admite saltos de l�
 // amount_cop ahora admite totales grandes
 await db.exec(`insert into public.transactions (user_id,occurred_at,amount_cop,method,status,direction) values ('${A}',now(),3000000000,'Link','aprobada','recibida')`);
 console.log("  ✓ amount_cop bigint");
+// ===== B-16 / B-17: saldo, datos de liquidación y liquidaciones =====
+const C = await mk("c@x.co", "Gamma");
+const ADMIN = (await db.query(`select gen_random_uuid() as id`)).rows[0].id;
+const linkC = (await as("authenticated", C, () => db.query(
+  `insert into public.payment_links (user_id,title,amount_cop,frequency) values ('${C}','Plan C',100000,'mensual') returning id`))).rows[0].id;
+// Cobro 1 (aprobado, hace 20 días), cobro 2 (aprobado, hoy), con retención; otra suscripción: cobro reembolsado y uno fallido.
+const subC = (await svc(`select public.lotus_start_subscription('${linkC}','Cli Uno','uno@c.co',null,'mock','m_c1','${hash("1")}',now(),4867,now() + interval '1 month','mc_1') as id`)).rows[0].id;
+await svc(`select public.lotus_apply_charge('${subC}',2,now(),4867,'aprobada','mc_2',now() + interval '2 month', 1000)`);
+await svc(`update public.charges set paid_at = now() - interval '20 days' where provider_ref = 'mc_1'`);
+const subC2 = (await svc(`select public.lotus_start_subscription('${linkC}','Cli Dos','dos@c.co',null,'mock','m_c2','${hash("2")}',now(),4867,now() + interval '1 month','mc_3') as id`)).rows[0].id;
+await svc(`select public.lotus_apply_charge('${subC2}',2,now(),0,'fallida',null,null)`);
+await svc(`update public.charges set status = 'reembolsada' where provider_ref = 'mc_3'`);
+const bal = async (u, days, role = "service_role", uid = null) =>
+  (await as(role, uid, () => db.query(`select * from public.lotus_merchant_balance('${u}', ${days})`))).rows[0];
+let b0 = await bal(C, 0);
+// Aprobados: cobro 1 = 100000−4867 = 95133; cobro 2 = 100000−4867−1000 = 94133. Reembolsado y fallido no suman.
+assert.equal(Number(b0.approved_charges_cop), 200000);
+assert.equal(Number(b0.fees_cop), 9734);
+assert.equal(Number(b0.withholding_cop), 1000);
+assert.equal(Number(b0.total_cop), 95133 + 94133);
+assert.equal(Number(b0.available_cop), 95133 + 94133);
+assert.equal(Number(b0.in_transit_cop), 0);
+let b14 = await bal(C, 14);
+assert.equal(Number(b14.available_cop), 95133, "a 14 días solo el cobro de hace 20 días está disponible");
+assert.equal(Number(b14.in_transit_cop), 94133);
+assert.equal(Number(b14.total_cop), 189266);
+assert.equal(Number((await bal(C, 14, "authenticated", C)).total_cop), 189266);
+console.log("  ✓ saldo: aprobados − comisión − retención; reembolsado y fallido no suman; disponible vs en camino (0 y 14 días)");
+
+// el comercio solo consulta su propio saldo
+await denied("authenticated", B, `select * from public.lotus_merchant_balance('${C}', 0)`, "B no consulta el saldo de C");
+await denied("anon", null, `select * from public.lotus_merchant_balance('${C}', 0)`, "anon no consulta saldos");
+await denied("authenticated", C, `select * from public.lotus_payable_merchants(0)`, "comercio no lista comercios con saldo");
+await denied("authenticated", C, `update public.charges set withholding_cop = 0 where user_id='${C}'`, "comercio no edita retenciones");
+await assert.rejects(svc(`select public.lotus_apply_charge('${subC}',3,now(),99000,'aprobada','mc_x',null,1000)`), /invalid_withholding/);
+
+// liquidaciones: idempotencia, tope y bloqueo de roles
+const pay = (amount, ref, key, days = 14) =>
+  svc(`select * from public.lotus_record_payout('${C}', ${amount}, '${ref}', '${key}', '${ADMIN}', ${days})`);
+const p1 = (await pay(50000, "TRF-001", "key-pago-0001")).rows[0];
+const p1b = (await pay(50000, "TRF-001", "key-pago-0001")).rows[0];
+assert.equal(p1.id, p1b.id);
+assert.equal((await svc(`select count(*)::int n from public.payouts where user_id='${C}'`)).rows[0].n, 1);
+assert.equal(Number((await bal(C, 14)).available_cop), 45133);
+assert.equal(Number((await bal(C, 14)).paid_out_cop), 50000);
+console.log("  ✓ liquidar dos veces con la misma clave crea una sola liquidación");
+await assert.rejects(pay(45134, "TRF-002", "key-pago-0002"), /amount_exceeds_available/);
+await assert.rejects(pay(0, "TRF-002", "key-pago-0003"), /invalid_amount/);
+await assert.rejects(pay(1000, "   ", "key-pago-0004"), /invalid_reference/);
+await assert.rejects(svc(`select * from public.lotus_record_payout('${B}', 1000, 'X', 'key-pago-0001', '${ADMIN}', 14)`), /idempotency_key_conflict/);
+await pay(45133, "TRF-003", "key-pago-0005");
+assert.equal(Number((await bal(C, 14)).available_cop), 0);
+await assert.rejects(pay(1, "TRF-004", "key-pago-0006"), /amount_exceeds_available/);
+// con 0 días el cobro de hoy también está disponible: 94133 − 0 liquidado extra
+assert.equal(Number((await bal(C, 0)).available_cop), 189266 - 95133);
+// un reembolso posterior no deja el disponible negativo; el total conserva el signo
+await svc(`update public.charges set status = 'reembolsada' where provider_ref = 'mc_1'`);
+const neg = await bal(C, 14);
+assert.equal(Number(neg.available_cop), 0);
+assert.equal(Number(neg.total_cop), 94133 - 95133);
+console.log("  ✓ liquidación mayor al disponible rechazada; reembolso posterior: disponible ≥ 0 y total con signo");
+await denied("authenticated", C, `select * from public.lotus_record_payout('${C}', 1000, 'X', 'key-pago-9999', '${C}', 0)`, "comercio no ejecuta lotus_record_payout");
+await denied("anon", null, `select * from public.lotus_record_payout('${C}', 1000, 'X', 'key-pago-9999', '${C}', 0)`, "anon no ejecuta lotus_record_payout");
+await denied("authenticated", C, `insert into public.payouts (user_id,amount_cop,reference,idempotency_key,created_by) values ('${C}',1,'x','key-manual-001','${C}')`, "comercio no inserta liquidaciones");
+await denied("authenticated", C, `delete from public.payouts where user_id='${C}'`, "comercio no borra liquidaciones");
+
+// lista para el administrador
+const payable = (await svc(`select * from public.lotus_payable_merchants(0)`)).rows;
+assert.ok(payable.every((r) => Number(r.available_cop) > 0));
+console.log("  ✓ lotus_payable_merchants solo trae comercios con disponible > 0");
+
+// RLS de liquidaciones y cuentas
+assert.equal((await as("authenticated", C, () => db.query(`select id, amount_cop, reference from public.payouts`))).rows.length, 2);
+assert.equal((await as("authenticated", B, () => db.query(`select id from public.payouts`))).rows.length, 0);
+await denied("authenticated", C, `select idempotency_key from public.payouts`, "comercio no lee la clave de idempotencia");
+await svc(`insert into public.merchant_payout_accounts (user_id, holder_name, document_type, document_number, bank_name, account_type, account_number)
+           values ('${C}', 'Gamma Prueba', 'CC', '1020304050', 'Bancolombia', 'ahorros', '12345678901234')`);
+const acct = (await as("authenticated", C, () => db.query(`select holder_name, bank_name, account_last4 from public.merchant_payout_accounts`))).rows;
+assert.equal(acct.length, 1);
+assert.equal(acct[0].account_last4, "1234");
+assert.equal((await as("authenticated", B, () => db.query(`select holder_name from public.merchant_payout_accounts`))).rows.length, 0);
+await denied("authenticated", C, `select account_number from public.merchant_payout_accounts`, "ni el dueño lee account_number");
+await denied("authenticated", C, `select document_number from public.merchant_payout_accounts`, "ni el dueño lee document_number");
+await denied("authenticated", C, `select * from public.merchant_payout_accounts`, "select * pide columnas sensibles");
+await denied("authenticated", C, `update public.merchant_payout_accounts set account_number = '99999999' where user_id='${C}'`, "comercio no edita su cuenta desde el cliente");
+await denied("authenticated", B, `insert into public.merchant_payout_accounts (user_id, holder_name, document_type, document_number, bank_name, account_type, account_number) values ('${B}','Beta Prueba','CC','1020304050','Nequi','ahorros','12345678')`, "comercio no inserta cuentas desde el cliente");
+await denied("anon", null, `select holder_name from public.merchant_payout_accounts`, "anon no lee cuentas");
+const badAcct = (col, val) => svc(`insert into public.merchant_payout_accounts (user_id, holder_name, document_type, document_number, bank_name, account_type, account_number)
+  values ('${B}', 'Beta Prueba', '${col === "dt" ? val : "CC"}', '${col === "dn" ? val : "1020304050"}', 'Nequi', '${col === "at" ? val : "ahorros"}', '${col === "an" ? val : "12345678"}')`);
+for (const [c, v] of [["dt", "TI"], ["dn", "12"], ["dn", "12 345 678"], ["at", "vista"], ["an", "123"], ["an", "12-3456-78"], ["an", "1".repeat(21)]]) {
+  await assert.rejects(badAcct(c, v), /violates check constraint/);
+}
+console.log("  ✓ datos bancarios: B no ve cuentas ni liquidaciones de C; nadie con authenticated lee documento ni número de cuenta; formatos validados");
+
 console.log("\nSQL: TODO OK");

@@ -1,23 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { LayoutDashboard, Link as LinkIcon, Lock, Users } from "lucide-react";
+import { LayoutDashboard, Link as LinkIcon, Lock, Settings, Users } from "lucide-react";
 import type { NavKey } from "./Sidebar";
 
 const ITEMS: { key: NavKey; label: string; href: string; needsAccount?: boolean; Icon: typeof Users }[] = [
   { key: "resumen", label: "Resumen", href: "/dashboard", Icon: LayoutDashboard },
   { key: "links", label: "Links", href: "/dashboard/links", needsAccount: true, Icon: LinkIcon },
   { key: "suscriptores", label: "Suscriptores", href: "/dashboard/suscriptores", needsAccount: true, Icon: Users },
+  { key: "ajustes", label: "Ajustes", href: "/dashboard/ajustes", needsAccount: true, Icon: Settings },
 ];
 
-/** Barra de navegación inferior fija, solo en móvil. En modo demo, Links y Suscriptores llevan a /register. */
+/** Barra de navegación inferior fija, solo en móvil. En modo demo, Links, Suscriptores y Ajustes llevan a /register. */
 export function MobileBottomNav({ active, demo }: { active: NavKey; demo: boolean }) {
   return (
     <nav
       aria-label="Principal"
       className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-[#D9D3F0] bg-white md:hidden"
     >
-      <ul className="grid grid-cols-3">
+      <ul className="grid grid-cols-4">
         {ITEMS.map(({ key, label, href, needsAccount, Icon }) => {
           const locked = demo && !!needsAccount;
           const isActive = key === active;
