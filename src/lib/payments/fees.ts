@@ -1,5 +1,5 @@
 // Comisión de Lotus por cuota aprobada. Tarifa propuesta «recaudo en la cuenta de Lotus»: 4,49 % +
-// $1.200 COP, con la comisión de la pasarela incluida (Lotus Obsidian/Comisión por transacción.md).
+// $1.200 COP, con la comisión de la pasarela incluida.
 // Es una propuesta pendiente de aprobación: por eso vive en un solo lugar y la UI la llama «estimada».
 // Aritmética entera y un único redondeo (mitad hacia arriba) para que base de datos, pantalla y
 // pruebas coincidan al peso.

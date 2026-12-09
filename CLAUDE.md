@@ -19,12 +19,12 @@ Idioma del producto y de la documentación: **español (es-CO)**. Montos en COP 
 |---|---|
 | A · MVP simulado (todo en `localStorage`, datos ficticios) | Implementado; defectos de Sprint 4 corregidos en la rama de Supabase |
 | B1 · Beta con Supabase Auth + Postgres + RLS | En curso: proyecto `lotus` creado, registro/login (nombre, apellido, correo, celular) y dashboard leyendo de Postgres, probado con cuenta de testing. Demo local aparte (botón explícito) |
-| B2 · Suscripciones y cobro COP con **Wompi sandbox** (fuente de pago por cliente, cobro mensual propio, webhook `POST /api/webhooks/wompi`) | Planificado. Sin código aún. Diseño de tarjetas: `Lotus Obsidian/Guardado de tarjetas con Wompi.md`. El diseño con Mercado Pago (`docs/superpowers/specs/2026-11-27-…`) quedó histórico |
+| B2 · Suscripciones y cobro COP con **Wompi sandbox** (fuente de pago por cliente, cobro mensual propio, webhook `POST /api/webhooks/wompi`) | Planificado. Sin código aún. Diseño de tarjetas: nota «Guardado de tarjetas con Wompi» del vault local. El diseño con Mercado Pago (`docs/superpowers/specs/2026-11-27-…`) quedó histórico |
 | C · Operación comercial con dinero real | Visión futura; requiere aprobación separada |
 
 ## Stack
 
-Next.js 16.4.6 (App Router) · React 19.3 · TypeScript · Tailwind 4.3 (vía `@tailwindcss/turbopack`) · Recharts 3.11 · date-fns · Supabase (`@supabase/ssr`, `@supabase/supabase-js`). Node.js 22+. Deploy previsto: Vercel + Supabase Cloud. Repo privado en GitHub (`iamFear/lotus`, rama `main`).
+Next.js 16.4.6 (App Router) · React 19.3 · TypeScript · Tailwind 4.3 (vía `@tailwindcss/turbopack`) · Recharts 3.11 · date-fns · Supabase (`@supabase/ssr`, `@supabase/supabase-js`). Node.js 22+. Deploy previsto: Vercel + Supabase Cloud. Repo **público** en GitHub (`iamFear/lotus`, rama `main`): ver «Qué no se publica».
 
 `next.config.ts` tiene `cacheComponents: false` a propósito (el dashboard usa `new Date()` en cliente).
 
@@ -60,10 +60,10 @@ npm run build
 - **Next.js se queda** como framework de la app (no se migra).
 - **Proveedor de pagos: Wompi en sandbox** (decisión revisada el 4 dic; antes se había elegido Mercado Pago, que queda descartado). Wompi no tiene planes de suscripción: Lotus guarda la fuente de pago y cobra cada cuota con una tarea programada.
 - **Tarjetas:** Lotus nunca toca el número. El widget de Wompi en modo tokenización genera el token; el servidor crea la fuente de pago y guarda solo su id, marca, últimos 4 y vencimiento. Llaves privadas solo en variables de entorno del servidor. Detalle en la nota del vault.
-- **Una sola cuenta receptora** de Wompi: por ahora la de Daniel (dueño del proyecto). Las transferencias a los comercios se registran a mano. Dinero real exige aprobación aparte (etapa C).
+- **Una sola cuenta receptora** de Wompi: por ahora la del dueño del proyecto. Las transferencias a los comercios se registran a mano. Dinero real exige aprobación aparte (etapa C).
 - **21st.dev** (MCP y CLI) se usa para el desarrollo de la interfaz.
 - **Las cuentas nuevas empiezan vacías**: sin transacciones ni datos sintéticos. Solo la cuenta demo (`demo@lotus.co`) conserva el seed determinista. Esto resuelve la pregunta abierta sobre el dataset sintético para cuentas de Supabase.
-- **`Lotus Obsidian/`** es la bóveda de notas del proyecto y se mantiene al día junto con `docs/`.
+- **`Lotus Obsidian/`** es la bóveda de notas del proyecto y se mantiene al día junto con `docs/`. Es **local y no se versiona** (está en `.gitignore`).
 
 ## Defectos conocidos
 
@@ -77,11 +77,18 @@ npm run build
 - Métricas (ver SPEC §3): Ingresos = recibidas aprobadas; Enviado = enviadas aprobadas; Neto conserva signo; Aprobación = (R+E)/T. KPIs, gráficos y tabla deben usar el mismo corte temporal (inicio inclusivo, fin exclusivo).
 - Design system implementado: blanco + morado (`#7C3AED`, `#5B21B6`, `#4C1D95`), fondo lavanda. El prompt navy/emerald de DESIGN-SYSTEM.md es una variante histórica.
 - Nunca poner credenciales privilegiadas de Supabase en el cliente; los movimientos de pago solo se escriben desde el servidor (B-03).
-- `daniel-burgoa-cv-pavus.pdf` es un archivo personal ajeno al proyecto.
+
+## Qué no se publica
+
+El repositorio es público. No se suben a git:
+
+- La bóveda `Lotus Obsidian/` ni informes internos (finanzas, comisiones, cuentas receptoras, situación tributaria, pendientes de seguridad, revisiones de código).
+- Datos personales del equipo: nombres, rutas locales, cuentas bancarias o de pasarelas, documentos personales.
+- Llaves, contraseñas, tokens, URLs de paneles o identificadores de proyectos de Supabase, Vercel o Wompi.
+
+`docs/` contiene solo especificación de producto. Lo interno va a la bóveda local.
 
 ## Delegación de agentes (obligatoria)
-
-Mismas reglas que en Astodev, adaptadas a Lotus.
 
 ### Haiku para lectura en fuerza bruta
 
@@ -99,6 +106,6 @@ El modelo principal solo:
 
 1. Revisa el vault, `docs/SPEC.md` y el código para definir qué cambiar y por qué: IDs de requisito, rutas, archivos y criterio de terminado.
 2. Lanza el subagente Sonnet con instrucciones concretas, las reglas de este archivo y de `AGENTS.md` (leer `node_modules/next/dist/docs/` antes de tocar Next.js), y la indicación de correr `npm run lint`, `npx --no-install tsc --noEmit --incremental false`, `npm test` y `npm run build`.
-3. Revisa el diff y el resultado, lo verifica en el navegador cuando es visual, actualiza `docs/SPRINTS.md` y el vault, e informa a Daniel.
+3. Revisa el diff y el resultado, lo verifica en el navegador cuando es visual, actualiza `docs/SPRINTS.md` y el vault, e informa al dueño del proyecto.
 
-El subagente no hace commit ni push, no aplica migraciones a la base real ni toca paneles externos, salvo que Daniel lo pida.
+El subagente no hace commit ni push, no aplica migraciones a la base real ni toca paneles externos, salvo que el dueño del proyecto lo pida.

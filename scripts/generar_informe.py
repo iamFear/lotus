@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Genera Lotus-Informe-Ejecutivo.pdf"""
+from pathlib import Path
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
 from reportlab.lib.colors import HexColor
@@ -7,7 +8,7 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak, HRFlowable
 from reportlab.lib.enums import TA_LEFT, TA_JUSTIFY
 
-OUT = "/Users/ibrejcha/Documents/Lotus/Lotus-Informe-Ejecutivo-para-equipo.pdf"
+OUT = str(Path(__file__).resolve().parent.parent / "Lotus-Informe-Ejecutivo-para-equipo.pdf")
 
 NAVY = HexColor("#0A1628")
 EMERALD = HexColor("#00C389")
@@ -122,7 +123,7 @@ story.append(Paragraph("Acuerdos pendientes con el equipo: 1) ¿Creamos proyecto
 
 story.append(Spacer(1, 5*mm))
 story.append(HRFlowable(width="100%", thickness=1, color=EMERALD))
-story.append(Paragraph("Anexo: credenciales y rutas — demo@lotus.co / lotus123 · Rutas: / (landing) · /login · /register · /dashboard · Archivos: src/lib/demo.ts (auth+seed), src/app/dashboard/page.tsx, supabase/schema.sql, .env.example. Contacto build: repo local /Users/ibrejcha/Documents/Lotus.", sSmall))
+story.append(Paragraph("Anexo: credenciales y rutas — demo@lotus.co / lotus123 · Rutas: / (landing) · /login · /register · /dashboard · Archivos: src/lib/demo.ts (auth+seed), src/app/dashboard/page.tsx, supabase/schema.sql, .env.example.", sSmall))
 
 doc.build(story, onFirstPage=lambda c,d: (header(c,d), footer(c,d)), onLaterPages=lambda c,d: (header(c,d), footer(c,d)))
 print(f"OK -> {OUT}")

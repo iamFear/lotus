@@ -2,7 +2,7 @@ import { mockProvider } from "./mock.ts";
 import type { PaymentProvider, ProviderId } from "./provider.ts";
 
 // Registro de proveedores. Para integrar Mercado Pago: implementar `PaymentProvider` en
-// `mercadopago.ts` (ver Lotus Obsidian/Capa de pagos.md), importarlo aquí y fijar
+// `mercadopago.ts`, importarlo aquí y fijar
 // PAYMENT_PROVIDER=mercadopago en el entorno. El resto de la app no cambia.
 const REGISTRY: Partial<Record<ProviderId, PaymentProvider>> = {
   mock: mockProvider,

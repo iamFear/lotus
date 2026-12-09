@@ -47,7 +47,8 @@ __pycache__/
 .claude/settings.local.json
 
 # archivos personales ajenos al proyecto
-daniel-burgoa-cv-pavus.pdf
+/*cv*.pdf
 
-# Obsidian: estado de ventana local
-Lotus Obsidian/.obsidian/workspace.json
+# notas internas: la bóveda de Obsidian y los informes internos no se publican
+/Lotus Obsidian/
+/Lotus-Informe-Ejecutivo-para-equipo.pdf
