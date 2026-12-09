@@ -1,7 +1,7 @@
 import "server-only";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { getPaymentProvider } from "@/lib/payments";
-import { lotusFee } from "@/lib/payments/fees";
+import { chargeBreakdown } from "@/lib/payments/billing";
 import { newManageToken } from "@/lib/payments/tokens";
 import { isFrequency, nextChargeAfter } from "@/lib/links/model";
 import type { CheckoutInput } from "./payer";
@@ -62,7 +62,7 @@ export async function subscribeToLink(slug: string, input: CheckoutInput): Promi
     p_provider_ref: started.providerRef,
     p_manage_token_hash: hash,
     p_terms_accepted_at: now.toISOString(),
-    p_fee_cop: lotusFee(amountCop),
+    p_fee_cop: chargeBreakdown(amountCop /* plazo t0 por defecto hasta que exista el plazo guardado por comercio */).totalFeeCop,
     p_next_charge_at: nextChargeAfter(now, { frequency: link.frequency, installments: link.installments }, 1)?.toISOString() ?? null,
     p_charge_ref: started.chargeRef,
   });

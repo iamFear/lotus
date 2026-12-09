@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getPaymentProvider } from "@/lib/payments";
-import { lotusFee } from "@/lib/payments/fees";
+import { chargeBreakdown } from "@/lib/payments/billing";
 import { isFrequency, nextChargeAfter } from "@/lib/links/model";
 
 export interface ChargeableSubscription {
@@ -61,7 +61,7 @@ export async function chargeNextInstallment(
     p_subscription_id: sub.id,
     p_installment_no: installmentNo,
     p_due_at: sub.next_charge_at ?? new Date().toISOString(),
-    p_fee_cop: result.status === "approved" ? lotusFee(amountCop) : 0,
+    p_fee_cop: result.status === "approved" ? chargeBreakdown(amountCop /* plazo t0 por defecto hasta que exista el plazo guardado por comercio */).totalFeeCop : 0,
     p_status: result.status === "approved" ? "aprobada" : "fallida",
     p_provider_ref: result.status === "approved" ? result.chargeRef : null,
     p_next_charge_at: next?.toISOString() ?? null,

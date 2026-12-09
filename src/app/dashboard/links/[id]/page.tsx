@@ -91,9 +91,9 @@ export default async function LinkDetailPage({
 
       <KpiGrid items={[
         { label: "Suscriptores activos", value: num(r.active), hint: `${num(subs.length)} en total` },
-        { label: "Ingreso mensual recurrente", value: cop(r.mrr), hint: "estimado, antes de comisión" },
+        { label: "Ingreso mensual recurrente", value: cop(r.mrr), hint: "estimado, antes de comisiones" },
         { label: "Cobrado (bruto)", value: cop(r.gross), hint: `${num(r.charges)} cuotas aprobadas` },
-        { label: "Recibes (neto estimado)", value: cop(r.net), hint: `comisión Lotus ${cop(r.fees)}` },
+        { label: "Recibes (neto estimado)", value: cop(r.net), hint: `comisiones ${cop(r.fees)}` },
       ]} />
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -138,7 +138,7 @@ export default async function LinkDetailPage({
           <table className="w-full min-w-[620px] text-sm tabular-nums">
             <thead><tr className="bg-slate-50 text-left text-xs uppercase text-slate-700">
               <th scope="col" className="px-4 py-2">Fecha</th><th scope="col" className="px-4 py-2">Suscriptor</th><th scope="col" className="px-4 py-2">Cuota</th>
-              <th scope="col" className="px-4 py-2 text-right">Cobrado</th><th scope="col" className="px-4 py-2 text-right">Comisión</th><th scope="col" className="px-4 py-2 text-right">Recibes</th>
+              <th scope="col" className="px-4 py-2 text-right">Cobrado</th><th scope="col" className="px-4 py-2 text-right">Comisiones</th><th scope="col" className="px-4 py-2 text-right">Recibes</th>
             </tr></thead>
             <tbody>
               {charges.map((c) => (
