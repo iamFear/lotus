@@ -11,7 +11,8 @@ import { StatusBadge } from "@/components/links/StatusBadge";
 import { SubmitButton } from "@/components/links/SubmitButton";
 import { SubscribersTable } from "@/components/links/SubscribersTable";
 import { duplicateLinkAction, setLinkStatusAction } from "../actions";
-import { LINK_COLUMNS, loadApprovedCharges, loadSubscriptions, rollup, type LinkRow } from "@/lib/links/queries";
+import { LINK_COLUMNS, loadApprovedCharges, rollup, type LinkRow } from "@/lib/links/queries";
+import { loadSubscriptionsRetryingCancels } from "@/lib/links/subscriptions";
 import { publicOrigin, requireMerchant } from "@/lib/links/server";
 import { cop, num, shortDate } from "@/lib/format";
 
@@ -33,7 +34,7 @@ export default async function LinkDetailPage({
   if (!link) notFound();
 
   const [subs, charges, origin] = await Promise.all([
-    loadSubscriptions(sb, { linkId: id }), loadApprovedCharges(sb, { linkId: id, limit: 50 }), publicOrigin(),
+    loadSubscriptionsRetryingCancels(sb, { linkId: id }), loadApprovedCharges(sb, { linkId: id, limit: 50 }), publicOrigin(),
   ]);
   const r = rollup(subs, charges);
   const url = `${origin}/p/${link.slug}`;

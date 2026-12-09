@@ -14,6 +14,7 @@ export const mockProvider: PaymentProvider = {
   label: "Pagos de prueba",
   sandbox: true,
   supportsSimulation: true,
+  managesSchedule: false,
 
   async startSubscription(input: StartSubscriptionInput): Promise<StartSubscriptionResult> {
     if (input.simulate === "rechazado") return rejected;

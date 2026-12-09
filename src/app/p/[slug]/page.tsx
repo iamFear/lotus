@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Lock, PauseCircle } from "lucide-react";
+import { CardCheckout } from "@/components/links/CardCheckout";
 import { CheckoutForm } from "@/components/links/CheckoutForm";
 import { CheckoutSummary } from "@/components/links/CheckoutSummary";
 import { loadPublicLink } from "@/lib/links/public";
@@ -33,6 +34,9 @@ export default async function PublicCheckoutPage({ params }: Props) {
   const link = await loadPublicLink(slug);
   if (!link) notFound();
   const provider = getPaymentProvider();
+  // Con una pasarela que cobra con tarjeta, el formulario seguro de Mercado Pago; con el mock, la simulación de siempre.
+  const useCardForm = provider.id === "mercadopago";
+  const publicKey = process.env.MP_PUBLIC_KEY?.trim() ?? ""; // llave PÚBLICA: puede viajar al navegador
 
   return (
     <div className="min-h-dvh bg-[#ECE9F7] px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-5 sm:py-8">
@@ -54,7 +58,15 @@ export default async function PublicCheckoutPage({ params }: Props) {
             {link.status === "activo" ? (
               <>
                 <h1 className="mb-4 text-lg font-extrabold">Suscríbete</h1>
-                <CheckoutForm slug={link.slug} amountCop={link.amountCop} sandbox={provider.sandbox} supportsSimulation={provider.supportsSimulation} />
+                {useCardForm ? (
+                  publicKey ? (
+                    <CardCheckout slug={link.slug} amountCop={link.amountCop} publicKey={publicKey} sandbox={provider.sandbox} />
+                  ) : (
+                    <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">Los pagos con tarjeta todavía no están habilitados en este entorno. Avísale a quien te envió el link.</p>
+                  )
+                ) : (
+                  <CheckoutForm slug={link.slug} amountCop={link.amountCop} sandbox={provider.sandbox} supportsSimulation={provider.supportsSimulation} />
+                )}
               </>
             ) : (
               <div role="status" className="py-4 text-center">

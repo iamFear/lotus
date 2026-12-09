@@ -3,7 +3,15 @@ import { Inbox } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 import { SubscriberActions } from "./SubscriberActions";
 import { cop, dayDate } from "@/lib/format";
+import { providerManagesSchedule } from "@/lib/payments";
 import type { SubscriptionRow } from "@/lib/links/queries";
+
+/** Estado a mostrar: una cancelación pedida y no confirmada por la pasarela no se muestra como cancelada (B-21). */
+const shownStatus = (s: SubscriptionRow) =>
+  s.cancel_requested_at && (s.status === "activa" || s.status === "pendiente") ? "cancelando" : s.status;
+
+/** Solo el proveedor de prueba permite «cobrar cuota»: si la pasarela lleva el calendario, el botón no existe (B-19). */
+const canSimulate = (s: SubscriptionRow) => s.provider === "mock" && !providerManagesSchedule(s.provider);
 
 export function SubscribersTable({
   subs, linkTitles, emptyText,
@@ -29,7 +37,7 @@ export function SubscribersTable({
           <li key={s.id} className="space-y-2 p-4">
             <div className="flex items-start justify-between gap-2">
               <p className="min-w-0 break-words text-base font-bold">{s.payer_name}</p>
-              <StatusBadge status={s.status} />
+              <StatusBadge status={shownStatus(s)} />
             </div>
             <p className="truncate text-sm text-slate-700" title={`${s.payer_email}${s.payer_phone ? ` · ${s.payer_phone}` : ""}`}>
               {s.payer_email}{s.payer_phone ? ` · ${s.payer_phone}` : ""}
@@ -48,7 +56,7 @@ export function SubscribersTable({
                 </Link>
               </p>
             )}
-            {s.status === "activa" && <SubscriberActions id={s.id} status={s.status} mock={s.provider === "mock"} />}
+            {(s.status === "activa" || s.status === "pendiente") && <SubscriberActions id={s.id} status={s.status} mock={canSimulate(s)} cancelling={shownStatus(s) === "cancelando"} />}
           </li>
         ))}
       </ul>
@@ -80,14 +88,14 @@ export function SubscribersTable({
                     <Link href={`/dashboard/links/${s.link_id}`} className="font-semibold text-[#5B21B6] hover:underline">{linkTitles[s.link_id] ?? "Link"}</Link>
                   </td>
                 )}
-                <td className="px-4 py-2.5"><StatusBadge status={s.status} /></td>
+                <td className="px-4 py-2.5"><StatusBadge status={shownStatus(s)} /></td>
                 <td className="px-4 py-2.5 tabular-nums">
                   <p className="font-bold">{s.charges_paid}/{s.installments ?? "∞"}</p>
                   <p className="whitespace-nowrap text-xs text-slate-600">{cop(Number(s.amount_cop))} c/u</p>
                 </td>
-                <td className="px-4 py-2.5 text-slate-700">{s.next_charge_at && s.status === "activa" ? dayDate(s.next_charge_at) : "—"}</td>
+                <td className="px-4 py-2.5 text-slate-700">{s.next_charge_at && s.status === "activa" && !s.cancel_requested_at ? dayDate(s.next_charge_at) : "—"}</td>
                 <td className="px-4 py-2.5 text-slate-700">{dayDate(s.started_at)}</td>
-                <td className="px-4 py-2.5"><SubscriberActions id={s.id} status={s.status} mock={s.provider === "mock"} /></td>
+                <td className="px-4 py-2.5"><SubscriberActions id={s.id} status={s.status} mock={canSimulate(s)} cancelling={shownStatus(s) === "cancelando"} /></td>
               </tr>
             ))}
           </tbody>

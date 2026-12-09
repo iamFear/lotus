@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { parseCheckout, type PayerFieldErrors } from "@/lib/checkout/payer";
+import { parseCardCheckout, parseCheckout, type PayerFieldErrors } from "@/lib/checkout/payer";
 import { subscribeToLink } from "@/lib/checkout/subscribe";
 import { isWellFormedSlug } from "@/lib/links/public";
 
@@ -26,4 +26,35 @@ export async function subscribeAction(slug: string, _prev: CheckoutState, form: 
   const result = await subscribeToLink(slug, parsed.value);
   if (!result.ok) return { values, error: result.error };
   redirect(`/s/${result.token}?nueva=1`);
+}
+
+/** Resultado para el formulario de tarjeta (Mercado Pago). Nunca incluye datos de tarjeta. */
+export type CardCheckoutResult =
+  | { status: "approved"; url: string }
+  | { status: "pending"; url: string }
+  | { status: "rejected"; error: string; fieldErrors?: PayerFieldErrors; retry: "new" | "same" }
+  | { status: "error"; error: string; fieldErrors?: PayerFieldErrors; retry: "new" | "same" };
+
+const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+
+/**
+ * B-18/B-19: recibe SOLO el token de un solo uso de la tarjeta (más los datos del pagador). Los
+ * importes no viajan: salen del link guardado. Se llama desde el callback del Card Payment Brick,
+ * por eso devuelve un resultado en vez de redirigir.
+ */
+export async function subscribeWithCardAction(slug: string, payload: unknown): Promise<CardCheckoutResult> {
+  if (!isWellFormedSlug(slug)) return { status: "error", error: "Este link ya no está disponible.", retry: "same" };
+  const p = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
+
+  if (str(p.website, 200) !== "") return { status: "error", error: "No pudimos procesar tu suscripción. Inténtalo de nuevo.", retry: "new" };
+
+  const parsed = parseCardCheckout({
+    name: str(p.name, 254), email: str(p.email, 254), phone: str(p.phone, 40), terms: p.terms === true,
+    cardToken: str(p.cardToken, 200), attemptKey: str(p.attemptKey, 64),
+  });
+  if (!parsed.ok) return { status: "error", error: "Revisa los datos marcados y vuelve a intentarlo.", fieldErrors: parsed.errors, retry: "same" };
+
+  const result = await subscribeToLink(slug, parsed.value);
+  if (!result.ok) return { status: result.retry === "new" ? "rejected" : "error", error: result.error, retry: result.retry ?? "same" };
+  return { status: result.pending ? "pending" : "approved", url: `/s/${result.token}?nueva=1` };
 }

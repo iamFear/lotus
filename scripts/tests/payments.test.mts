@@ -106,7 +106,9 @@ test("getPaymentProvider usa el mock por defecto y falla con ids no registrados"
   assert.equal(getPaymentProvider(undefined).id, "mock");
   assert.equal(getPaymentProvider("").id, "mock");
   assert.equal(getPaymentProvider(" mock ").id, "mock");
-  assert.throws(() => getPaymentProvider("mercadopago"), /no disponible/);
+  assert.equal(getPaymentProvider("mercadopago").id, "mercadopago"); // registrado en MP-03
+  assert.equal(getPaymentProvider("mercadopago").managesSchedule, true);
+  assert.equal(getPaymentProvider("mock").managesSchedule, false);
   assert.throws(() => getPaymentProvider("stripe"), /no disponible/);
 });
 
