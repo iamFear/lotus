@@ -19,7 +19,7 @@ Idioma del producto y de la documentación: **español (es-CO)**. Montos en COP 
 |---|---|
 | A · MVP simulado (todo en `localStorage`, datos ficticios) | Implementado; defectos de Sprint 4 corregidos en la rama de Supabase |
 | B1 · Beta con Supabase Auth + Postgres + RLS | En curso: proyecto `lotus` creado, registro/login (nombre, apellido, correo, celular) y dashboard leyendo de Postgres, probado con cuenta de testing. Demo local aparte (botón explícito) |
-| B2 · Suscripciones y cobro COP con **Wompi sandbox** (fuente de pago por cliente, cobro mensual propio, webhook `POST /api/webhooks/wompi`) | Planificado. Sin código aún. Diseño de tarjetas: nota «Guardado de tarjetas con Wompi» del vault local. El diseño con Mercado Pago (`docs/superpowers/specs/2026-11-27-…`) quedó histórico |
+| B2 · Suscripciones y cobro COP con **Mercado Pago sandbox** (8 dic: el dueño del proyecto ya tiene cuenta; Wompi en pausa) | Planificado como Sprint 6 en el vault, con aprobación por entrega (MP-00 a MP-07). Sin código aún. El diseño con Mercado Pago (`docs/superpowers/specs/2026-11-27-…`) quedó histórico |
 | C · Operación comercial con dinero real | Visión futura; requiere aprobación separada |
 
 ## Stack
@@ -58,12 +58,12 @@ npm run build
 ## Decisiones vigentes (4 dic 2026)
 
 - **Next.js se queda** como framework de la app (no se migra).
-- **Proveedor de pagos: Wompi en sandbox** (decisión revisada el 4 dic; antes se había elegido Mercado Pago, que queda descartado). Wompi no tiene planes de suscripción: Lotus guarda la fuente de pago y cobra cada cuota con una tarea programada.
-- **Tarjetas:** Lotus nunca toca el número. El widget de Wompi en modo tokenización genera el token; el servidor crea la fuente de pago y guarda solo su id, marca, últimos 4 y vencimiento. Llaves privadas solo en variables de entorno del servidor. Detalle en la nota del vault.
+- **Proveedor de pagos: Mercado Pago en sandbox** (8 dic: el dueño del proyecto ya tiene cuenta; Wompi, elegido el 4 dic porque no había cuenta de Mercado Pago, queda en pausa). El modelo de fondos (recaudo central o cuenta propia de cada comercio por OAuth) se decide en la entrega MP-00 del vault antes de escribir código.
+- **Tarjetas:** Lotus nunca toca el número. El componente seguro de la pasarela tokeniza la tarjeta y el servidor solo recibe un token de un solo uso. Llaves privadas solo en variables de entorno del servidor. Detalle en la nota del vault.
 - **Una sola cuenta receptora** de Wompi: por ahora la del dueño del proyecto. Las transferencias a los comercios se registran a mano. Dinero real exige aprobación aparte (etapa C).
 - **21st.dev** (MCP y CLI) se usa para el desarrollo de la interfaz.
 - **Las cuentas nuevas empiezan vacías**: sin transacciones ni datos sintéticos. Solo la cuenta demo (`demo@lotus.co`) conserva el seed determinista. Esto resuelve la pregunta abierta sobre el dataset sintético para cuentas de Supabase.
-- **`Lotus Obsidian/`** es la bóveda de notas del proyecto y se mantiene al día junto con `docs/`. Es **local y no se versiona** (está en `.gitignore`).
+- **La bóveda de Obsidian** es la de notas del proyecto y se mantiene al día junto con `docs/`. Vive **fuera del repo**, en `~/Documents/Lotus-privado/Lotus Obsidian/`, y no se versiona (`Lotus Obsidian/` sigue en `.gitignore` por si alguien la copia dentro). Ahí están el sprint en curso y sus aprobaciones (`Sprint 6 Mercado Pago/`).
 
 ## Defectos conocidos
 
