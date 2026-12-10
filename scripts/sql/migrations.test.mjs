@@ -303,4 +303,78 @@ await denied("authenticated", C, `select public.lotus_start_subscription('${link
 await denied("authenticated", C, `update public.subscriptions set cancel_requested_at = null where id='${pendId}'`, "comercio no edita cancel_requested_at");
 console.log("  ✓ cancelación: la solicitud no cancela, se conserva, solo la confirmación cancela; solo el servidor las ejecuta");
 
+// ===== MP-04: avisos de la pasarela, cobro idempotente y estado de la suscripción =====
+const recv = (key, topic = "payment", rid = "1001") =>
+  svc(`select * from public.lotus_receive_payment_event('mercadopago','${key}','${topic}','payment.updated','${rid}','req-1','{"data":{"id":"${rid}"}}'::jsonb)`);
+const ev1 = (await recv("k1")).rows[0];
+assert.equal(ev1.is_new, true); assert.equal(ev1.status, "recibido");
+const ev1b = (await recv("k1")).rows[0];
+assert.equal(ev1b.is_new, false); assert.equal(ev1b.id, ev1.id);
+assert.equal((await svc(`select count(*)::int n from public.payment_events`)).rows[0].n, 1);
+// Solo uno gana el aviso; un error se puede volver a tomar; uno procesado no.
+assert.equal((await svc(`select public.lotus_claim_payment_event('${ev1.id}') as r`)).rows[0].r, true);
+assert.equal((await svc(`select public.lotus_claim_payment_event('${ev1.id}') as r`)).rows[0].r, false, "ya lo tiene otro (bloqueo vigente)");
+await svc(`update public.payment_events set status='error', reason='mp_caido' where id='${ev1.id}'`);
+assert.equal((await svc(`select public.lotus_claim_payment_event('${ev1.id}') as r`)).rows[0].r, true, "un evento en error se reintenta");
+await svc(`update public.payment_events set locked_at = now() - interval '10 minutes' where id='${ev1.id}'`);
+assert.equal((await svc(`select public.lotus_claim_payment_event('${ev1.id}') as r`)).rows[0].r, true, "bloqueo vencido se recupera");
+await svc(`update public.payment_events set status='procesado' where id='${ev1.id}'`);
+assert.equal((await svc(`select public.lotus_claim_payment_event('${ev1.id}') as r`)).rows[0].r, false, "procesado no se repite");
+assert.equal((await svc(`select attempts from public.payment_events where id='${ev1.id}'`)).rows[0].attempts, 3);
+console.log("  ✓ payment_events: clave única, un solo ganador, reintento de errores, bloqueo vencido");
+await denied("authenticated", C, `select * from public.payment_events`, "comercio no lee payment_events");
+await denied("anon", null, `select * from public.payment_events`, "anon no lee payment_events");
+await denied("authenticated", C, `select * from public.lotus_receive_payment_event('mercadopago','kx','payment',null,'1',null,'{}'::jsonb)`, "cliente no ejecuta lotus_receive_payment_event");
+await denied("authenticated", C, `select public.lotus_claim_payment_event(gen_random_uuid())`, "cliente no ejecuta lotus_claim_payment_event");
+await denied("authenticated", C, `select * from public.lotus_record_provider_charge(gen_random_uuid(),'x','aprobada',0,0,now(),null)`, "cliente no ejecuta lotus_record_provider_charge");
+await denied("authenticated", C, `select public.lotus_sync_subscription_state(gen_random_uuid(),'paused')`, "cliente no ejecuta lotus_sync_subscription_state");
+
+// Cobro de la pasarela: número de cuota calculado en la base, idempotente, «fallido» tardío no revierte.
+const link2 = (await as("authenticated", C, () => db.query(
+  `insert into public.payment_links (user_id,title,amount_cop,frequency,installments) values ('${C}','Plan 2 cuotas',20000,'mensual',2) returning id`))).rows[0].id;
+const sub4 = (await svc(`select public.lotus_start_subscription('${link2}','Cli Cuatro','cuatro@c.co',null,'mercadopago','mp_pre_4','${hash("4")}',now(),0,null,null,null,0,true) as id`)).rows[0].id;
+const rec = (ref, st, paidAt = "now()") =>
+  svc(`select * from public.lotus_record_provider_charge('${sub4}','${ref}','${st}',900,300,${paidAt},now() + interval '1 month')`);
+const r1 = (await rec("pay_1", "aprobada", "now() - interval '3 days'")).rows[0];
+assert.equal(r1.created, true);
+const r1b = (await rec("pay_1", "aprobada")).rows[0];
+assert.equal(r1b.created, false); assert.equal(r1b.out_charge_id, r1.out_charge_id);
+const r1c = (await rec("pay_1", "fallida")).rows[0];
+assert.equal(r1c.out_charge_id, r1.out_charge_id, "rechazado tardío no revierte el aprobado");
+assert.equal((await svc(`select status from public.charges where id='${r1.out_charge_id}'`)).rows[0].status, "aprobada");
+let s4 = (await svc(`select status, charges_paid from public.subscriptions where id='${sub4}'`)).rows[0];
+assert.equal(s4.charges_paid, 1); assert.equal(s4.status, "pendiente");
+const lag = (await svc(`select extract(day from now() - paid_at)::int d from public.charges where id='${r1.out_charge_id}'`)).rows[0].d;
+assert.equal(lag, 3, "paid_at conserva la fecha de aprobación de la pasarela");
+assert.equal((await svc(`select count(*)::int n from public.transactions where charge_id='${r1.out_charge_id}' and occurred_at < now() - interval '2 days'`)).rows[0].n, 1);
+assert.equal(Number((await svc(`select withholding_cop from public.charges where id='${r1.out_charge_id}'`)).rows[0].withholding_cop), 300);
+// Cuota 2 en un intento fallido y luego aprobada (otro pago de la pasarela): se completa.
+const rf = (await rec("pay_2f", "fallida")).rows[0];
+assert.equal(rf.created, true);
+assert.equal((await svc(`select charges_paid from public.subscriptions where id='${sub4}'`)).rows[0].charges_paid, 1);
+await rec("pay_2", "aprobada");
+s4 = (await svc(`select status, charges_paid from public.subscriptions where id='${sub4}'`)).rows[0];
+assert.equal(s4.charges_paid, 2); assert.equal(s4.status, "completada");
+assert.equal((await svc(`select count(*)::int n from public.transactions where user_id='${C}' and charge_id in (select id from public.charges where subscription_id='${sub4}')`)).rows[0].n, 2);
+await assert.rejects(rec("pay_3", "aprobada"), /subscription_not_chargeable/);
+console.log("  ✓ lotus_record_provider_charge: idempotente, fallido tardío no revierte, fechas de la pasarela, cuotas en orden");
+
+// Estado de la suscripción
+const sub5 = (await svc(`select public.lotus_start_subscription('${link2}','Cli Cinco','cinco@c.co',null,'mercadopago','mp_pre_5','${hash("5")}',now(),0,null,null,null,0,true) as id`)).rows[0].id;
+const sync = async (st) => (await svc(`select public.lotus_sync_subscription_state('${sub5}','${st}', now() + interval '1 month') as r`)).rows[0].r;
+assert.equal(await sync("authorized"), true);
+assert.equal((await svc(`select status from public.subscriptions where id='${sub5}'`)).rows[0].status, "activa");
+assert.equal(await sync("authorized"), false, "repetir no cambia");
+assert.equal(await sync("paused"), true);
+assert.ok((await svc(`select paused_at from public.subscriptions where id='${sub5}'`)).rows[0].paused_at);
+assert.equal(await sync("paused"), false);
+assert.equal(await sync("authorized"), true, "reanudar limpia la pausa");
+assert.equal((await svc(`select paused_at from public.subscriptions where id='${sub5}'`)).rows[0].paused_at, null);
+assert.equal(await sync("finished"), false, "terminada sin todas las cuotas registradas no se completa");
+assert.equal(await sync("cancelled"), true);
+assert.equal(await sync("authorized"), false, "una cancelada no resucita");
+assert.equal((await svc(`select status from public.subscriptions where id='${sub5}'`)).rows[0].status, "cancelada");
+await assert.rejects(svc(`select public.lotus_sync_subscription_state('${sub5}','raro')`), /invalid_state/);
+console.log("  ✓ lotus_sync_subscription_state: activa, pausa, cancelada y terminada sin resucitar");
+
 console.log("\nSQL: TODO OK");
