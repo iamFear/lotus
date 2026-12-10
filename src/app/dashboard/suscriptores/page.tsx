@@ -3,7 +3,8 @@ import { FilterChips } from "@/components/links/FilterChips";
 import { KpiGrid } from "@/components/links/KpiGrid";
 import { AppShell } from "@/components/dashboard/AppShell";
 import { SubscribersTable } from "@/components/links/SubscribersTable";
-import { loadLinks, loadSubscriptions, rollup } from "@/lib/links/queries";
+import { loadLinks, rollup } from "@/lib/links/queries";
+import { loadSubscriptionsRetryingCancels } from "@/lib/links/subscriptions";
 import { requireMerchant } from "@/lib/links/server";
 import { cop, num } from "@/lib/format";
 
@@ -14,7 +15,7 @@ const STATES = [["", "Todos"], ["activa", "Activos"], ["completada", "Completado
 export default async function SubscribersPage({ searchParams }: { searchParams: Promise<{ estado?: string; q?: string }> }) {
   const { business, sb } = await requireMerchant();
   const { estado, q } = await searchParams;
-  const [links, subs] = await Promise.all([loadLinks(sb), loadSubscriptions(sb)]);
+  const [links, subs] = await Promise.all([loadLinks(sb), loadSubscriptionsRetryingCancels(sb)]);
   const titles = Object.fromEntries(links.map((l) => [l.id, l.title]));
 
   const filter = STATES.some(([k]) => k === estado) ? (estado ?? "") : "";

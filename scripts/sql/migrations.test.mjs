@@ -250,4 +250,57 @@ for (const [c, v] of [["dt", "TI"], ["dn", "12"], ["dn", "12 345 678"], ["at", "
 }
 console.log("  ✓ datos bancarios: B no ve cuentas ni liquidaciones de C; nadie con authenticated lee documento ni número de cuenta; formatos validados");
 
+// ===== MP-03: alta con id propio, retenciones reales, modo pendiente y cancelación efectiva =====
+const uuid1 = (await db.query(`select gen_random_uuid() as id`)).rows[0].id;
+const start14 = (email, hashChar, subId, wh, pending, ref = "mp_ch") =>
+  svc(`select public.lotus_start_subscription('${linkC}','Cli MP','${email}',null,'mercadopago','mp_pre_${hashChar}','${hash(hashChar)}',now(),3000,now() + interval '1 month',${ref ? `'${ref}${hashChar}'` : "null"},${subId ? `'${subId}'` : "null"},${wh},${pending}) as id`);
+// El id de la suscripción lo decide el servidor (va en la external_reference de Mercado Pago).
+const mpSub = (await start14("mp1@c.co", "f", uuid1, 700, false)).rows[0].id;
+assert.equal(mpSub, uuid1);
+const mpCh = (await svc(`select fee_cop, withholding_cop, status, provider from public.charges where subscription_id='${mpSub}'`)).rows;
+assert.equal(mpCh.length, 1);
+assert.equal(Number(mpCh[0].fee_cop), 3000); assert.equal(Number(mpCh[0].withholding_cop), 700);
+assert.equal(mpCh[0].provider, "mercadopago");
+assert.equal((await svc(`select source from public.transactions where charge_id = (select id from public.charges where subscription_id='${mpSub}')`)).rows[0].source, "provider");
+// Repetir el mismo envío (mismo id) no crea otra suscripción ni otro cobro.
+await assert.rejects(start14("mp1@c.co", "f", uuid1, 700, false), /duplicate key|subscriptions_pkey/);
+assert.equal((await svc(`select count(*)::int n from public.subscriptions where id='${uuid1}'`)).rows[0].n, 1);
+assert.equal((await svc(`select count(*)::int n from public.charges where subscription_id='${uuid1}'`)).rows[0].n, 1);
+// Las llamadas antiguas (11 argumentos) siguen funcionando con los valores por defecto.
+const legacy = (await svc(`select public.lotus_start_subscription('${linkC}','Cli Legacy','legacy@c.co',null,'mock','m_leg','${hash("9")}',now(),3000,now() + interval '1 month','mleg_1') as id`)).rows[0].id;
+assert.equal((await svc(`select charges_paid from public.subscriptions where id='${legacy}'`)).rows[0].charges_paid, 1);
+console.log("  ✓ alta con id propio y retenciones reales; el reenvío con el mismo id no duplica; la firma antigua sigue valiendo");
+
+// Pendiente: autorizada por la pasarela, primer pago sin confirmar → sin cobro, sin movimiento, sin próximo cobro.
+const txBefore = (await svc(`select count(*)::int n from public.transactions`)).rows[0].n;
+const pendId = (await db.query(`select gen_random_uuid() as id`)).rows[0].id;
+await start14("pend@c.co", "7", pendId, 0, true, null);
+const pend = (await svc(`select status, charges_paid, next_charge_at, provider_ref from public.subscriptions where id='${pendId}'`)).rows[0];
+assert.equal(pend.status, "pendiente"); assert.equal(pend.charges_paid, 0); assert.equal(pend.next_charge_at, null);
+assert.equal((await svc(`select count(*)::int n from public.charges where subscription_id='${pendId}'`)).rows[0].n, 0);
+assert.equal((await svc(`select count(*)::int n from public.transactions`)).rows[0].n, txBefore, "el alta pendiente no crea movimiento");
+await assert.rejects(start14("PEND@c.co", "8", null, 0, true, null), /subscriptions_one_live_per_email|duplicate key/);
+// Una pendiente puede confirmarse después con lotus_apply_charge (lo hará la conciliación, MP-04).
+await svc(`select public.lotus_apply_charge('${pendId}',1,now(),3000,'aprobada','mp_late_1',now() + interval '1 month', 600)`);
+assert.equal((await svc(`select charges_paid from public.subscriptions where id='${pendId}'`)).rows[0].charges_paid, 1);
+console.log("  ✓ alta pendiente: sin cobro ni movimiento; el correo sigue ocupado; admite la confirmación posterior");
+
+// Cancelación efectiva: solicitada pero no confirmada = sigue viva y con la marca.
+assert.equal((await svc(`select cancel_requested_at from public.subscriptions where id='${mpSub}'`)).rows[0].cancel_requested_at, null);
+assert.equal((await svc(`select public.lotus_request_cancel('${mpSub}') as r`)).rows[0].r, true);
+const req1 = (await svc(`select status, cancel_requested_at, cancelled_at from public.subscriptions where id='${mpSub}'`)).rows[0];
+assert.equal(req1.status, "activa"); assert.ok(req1.cancel_requested_at); assert.equal(req1.cancelled_at, null);
+assert.equal((await svc(`select public.lotus_request_cancel('${mpSub}') as r`)).rows[0].r, true);
+const req2 = (await svc(`select cancel_requested_at from public.subscriptions where id='${mpSub}'`)).rows[0];
+assert.equal(String(req2.cancel_requested_at), String(req1.cancel_requested_at), "la solicitud original se conserva");
+assert.equal((await as("authenticated", C, () => db.query(`select cancel_requested_at from public.subscriptions where id='${mpSub}'`))).rows.length, 1);
+assert.equal((await svc(`select public.lotus_cancel_subscription('${mpSub}') as r`)).rows[0].r, true);
+assert.equal((await svc(`select status from public.subscriptions where id='${mpSub}'`)).rows[0].status, "cancelada");
+assert.equal((await svc(`select public.lotus_request_cancel('${mpSub}') as r`)).rows[0].r, false, "ya cancelada: nada que solicitar");
+await denied("authenticated", C, `select public.lotus_request_cancel('${pendId}')`, "cliente no ejecuta lotus_request_cancel");
+await denied("anon", null, `select public.lotus_request_cancel('${pendId}')`, "anon no ejecuta lotus_request_cancel");
+await denied("authenticated", C, `select public.lotus_start_subscription('${linkC}','n','e@e.co',null,'mercadopago','r','${hash("z")}',now(),1,null,'c','${uuid1}',0,false)`, "cliente no ejecuta lotus_start (firma nueva)");
+await denied("authenticated", C, `update public.subscriptions set cancel_requested_at = null where id='${pendId}'`, "comercio no edita cancel_requested_at");
+console.log("  ✓ cancelación: la solicitud no cancela, se conserva, solo la confirmación cancela; solo el servidor las ejecuta");
+
 console.log("\nSQL: TODO OK");

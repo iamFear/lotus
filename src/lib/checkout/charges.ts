@@ -15,6 +15,7 @@ export interface ChargeableSubscription {
   next_charge_at: string | null;
   provider: string;
   provider_ref: string | null;
+  cancel_requested_at?: string | null;
 }
 
 export type ChargeOutcome = { ok: true } | { ok: false; error: string };
@@ -31,6 +32,7 @@ export async function chargeNextInstallment(
   simulate?: "aprobado" | "rechazado",
 ): Promise<ChargeOutcome> {
   if (sub.status !== "activa") return { ok: false, error: "La suscripción ya no está activa." };
+  if (sub.cancel_requested_at) return { ok: false, error: "Esta suscripción tiene una cancelación en curso." };
   if (!isFrequency(sub.frequency) || !sub.provider_ref) return { ok: false, error: "La suscripción no se puede cobrar." };
 
   let provider;
@@ -39,6 +41,8 @@ export async function chargeNextInstallment(
   } catch {
     return { ok: false, error: "El proveedor de esta suscripción no está disponible en este entorno." };
   }
+  // B-19: si la pasarela lleva el calendario, Lotus no cobra cuotas (tampoco una tarea programada).
+  if (provider.managesSchedule) return { ok: false, error: "Mercado Pago cobra las cuotas siguientes por su cuenta: Lotus no las cobra." };
   const installmentNo = sub.charges_paid + 1;
   const amountCop = Number(sub.amount_cop);
 
@@ -70,21 +74,36 @@ export async function chargeNextInstallment(
   return result.status === "approved" ? { ok: true } : { ok: false, error: result.reason };
 }
 
-/** Cancela en la base y en el proveedor. Idempotente. */
+export type CancelOutcome = "cancelada" | "en_curso" | "error";
+
+/**
+ * Cancela primero en el proveedor y solo si lo confirma marca la suscripción como cancelada (B-21).
+ * Si el proveedor falla, no se muestra una cancelación que no ocurrió: se registra la solicitud
+ * (`cancel_requested_at`) y se reintenta en la siguiente visita del pagador o del comercio.
+ * Idempotente: repetirla sobre una suscripción ya cancelada no hace daño.
+ */
 export async function cancelSubscriptionById(
   admin: SupabaseClient,
   sub: { id: string; provider: string; provider_ref: string | null },
-): Promise<boolean> {
-  const { data, error } = await admin.rpc("lotus_cancel_subscription", { p_subscription_id: sub.id });
-  if (error) return false;
-  if (data === true && sub.provider_ref) {
-    // Los cobros futuros ya quedaron detenidos en Lotus; si el proveedor falla, el reintento de
-    // una conciliación futura lo corrige. No se bloquea la cancelación del pagador por eso.
+): Promise<CancelOutcome> {
+  if (sub.provider_ref) {
     try {
       await getPaymentProvider(sub.provider).cancelSubscription(sub.provider_ref);
     } catch {
-      // ver comentario anterior
+      const { error } = await admin.rpc("lotus_request_cancel", { p_subscription_id: sub.id });
+      return error ? "error" : "en_curso";
     }
   }
-  return true;
+  const { error } = await admin.rpc("lotus_cancel_subscription", { p_subscription_id: sub.id });
+  return error ? "error" : "cancelada";
+}
+
+/** Reintenta las cancelaciones que el proveedor no confirmó. Devuelve cuántas quedaron canceladas. */
+export async function retryPendingCancellations(
+  admin: SupabaseClient,
+  subs: { id: string; status: string; provider: string; provider_ref: string | null; cancel_requested_at?: string | null }[],
+): Promise<number> {
+  const pending = subs.filter((s) => s.cancel_requested_at && (s.status === "activa" || s.status === "pendiente"));
+  const results = await Promise.all(pending.map((s) => cancelSubscriptionById(admin, s)));
+  return results.filter((r) => r === "cancelada").length;
 }

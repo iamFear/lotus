@@ -112,7 +112,7 @@ export async function duplicateLinkAction(form: FormData): Promise<void> {
 
 // ---------- Suscriptores ----------
 
-const SUB_COLUMNS = "id, status, amount_cop, frequency, installments, charges_paid, started_at, next_charge_at, provider, provider_ref";
+const SUB_COLUMNS = "id, status, amount_cop, frequency, installments, charges_paid, started_at, next_charge_at, provider, provider_ref, cancel_requested_at";
 
 /** El comercio cancela una suscripción suya (RLS verifica la propiedad; el cambio lo hace el servidor). */
 export async function cancelSubscriptionAction(form: FormData): Promise<void> {

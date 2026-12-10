@@ -31,6 +31,8 @@ export interface SubscriptionRow {
   started_at: string;
   next_charge_at: string | null;
   cancelled_at: string | null;
+  /** Se pidió cancelar y el proveedor aún no lo confirmó (B-21). */
+  cancel_requested_at: string | null;
   provider: string;
   provider_ref: string | null;
 }
@@ -50,7 +52,7 @@ export interface ChargeRow {
 
 export const LINK_COLUMNS = "id, slug, title, description, amount_cop, frequency, installments, total_cop, status, created_at";
 export const SUB_COLUMNS =
-  "id, link_id, payer_name, payer_email, payer_phone, status, amount_cop, frequency, installments, charges_paid, started_at, next_charge_at, cancelled_at, provider, provider_ref";
+  "id, link_id, payer_name, payer_email, payer_phone, status, amount_cop, frequency, installments, charges_paid, started_at, next_charge_at, cancelled_at, cancel_requested_at, provider, provider_ref";
 export const CHARGE_COLUMNS = "id, subscription_id, link_id, installment_no, status, amount_cop, fee_cop, net_cop, paid_at, created_at";
 
 const valid = <T extends { frequency: string }>(rows: T[] | null): T[] => (rows ?? []).filter((r) => isFrequency(r.frequency));

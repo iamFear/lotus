@@ -22,14 +22,16 @@ function ConfirmCancelButton() {
   );
 }
 
-export function SubscriberActions({ id, status, mock }: { id: string; status: string; mock: boolean }) {
+export function SubscriberActions({
+  id, status, mock, cancelling = false,
+}: { id: string; status: string; mock: boolean; cancelling?: boolean }) {
   const [state, action, pending] = useActionState<ChargeActionState, FormData>(simulateChargeAction, {});
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  if (status !== "activa") return <span className="text-xs text-slate-600">—</span>;
+  if (status !== "activa" && status !== "pendiente") return <span className="text-xs text-slate-600">—</span>;
   return (
     <div className="flex w-full flex-col gap-2 md:items-end">
-      {mock && (
+      {mock && status === "activa" && !cancelling && (
         <form action={action} className="grid grid-cols-[1fr_auto] gap-2">
           <input type="hidden" name="id" value={id} />
           <button name="simulate" value="aprobado" disabled={pending} aria-busy={pending || undefined}
@@ -47,8 +49,9 @@ export function SubscriberActions({ id, status, mock }: { id: string; status: st
       )}
       <button type="button" onClick={() => dialog.current?.showModal()}
         className={`${BTN} w-full border-red-200 text-red-700 hover:bg-red-50 md:w-auto`}>
-        Cancelar suscripción
+        {cancelling ? "Reintentar cancelación" : "Cancelar suscripción"}
       </button>
+      {cancelling && <p className="text-xs text-amber-900 md:max-w-56 md:text-right">Cancelación en curso: la pasarela aún no la confirma.</p>}
       {state.error && <p role="alert" className="text-xs text-red-700 md:max-w-56 md:text-right">{state.error}</p>}
 
       <dialog

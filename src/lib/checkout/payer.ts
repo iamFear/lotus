@@ -8,6 +8,30 @@ export type PayerFieldErrors = Partial<Record<"name" | "email" | "phone" | "term
 export interface CheckoutInput {
   payer: PayerInfo;
   simulate?: "aprobado" | "rechazado";
+  /** Solo Mercado Pago: token de un solo uso del formulario seguro. */
+  cardToken?: string;
+  /** Solo Mercado Pago: uuid del intento (idempotencia). */
+  attemptKey?: string;
+}
+
+/** Lo que el navegador envía con el formulario seguro de Mercado Pago: nunca número ni CVV. */
+export interface CardCheckoutPayload {
+  name: string; email: string; phone: string; terms: boolean; website: string;
+  cardToken: string; attemptKey: string;
+}
+
+/** Reutiliza las mismas reglas del formulario clásico sobre el payload del Brick. */
+export function parseCardCheckout(p: Partial<CardCheckoutPayload>):
+  | { ok: true; value: CheckoutInput }
+  | { ok: false; errors: PayerFieldErrors } {
+  const form = new FormData();
+  form.set("name", typeof p.name === "string" ? p.name : "");
+  form.set("email", typeof p.email === "string" ? p.email : "");
+  form.set("phone", typeof p.phone === "string" ? p.phone : "");
+  if (p.terms === true) form.set("terms", "on");
+  const parsed = parseCheckout(form);
+  if (!parsed.ok) return parsed;
+  return { ok: true, value: { ...parsed.value, cardToken: p.cardToken, attemptKey: p.attemptKey } };
 }
 
 const NAME_RE = /^\p{L}[\p{L}\p{M}' .-]{0,119}$/u;
