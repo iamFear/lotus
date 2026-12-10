@@ -179,6 +179,20 @@ test("webhook: firma falsa, vieja o sin secreto → 401 sin tocar la base ni a M
   }
 });
 
+test("webhook con notification_url por objeto: parámetros extra en la URL no cambian la firma; sin firma sigue 401", async () => {
+  const extra = signedRequest();
+  const withParams = { ...extra, searchParams: new URLSearchParams({ source_news: "webhooks", "data.id": "987", type: "payment" }) };
+  const s1 = makeStore(); const r1 = makeReader();
+  assert.equal((await receiveWebhook(withParams, deps(s1, r1))).status, 200);
+
+  const unsigned = { ...extra, header: () => null };
+  const s2 = makeStore(); const r2 = makeReader();
+  const res = await receiveWebhook(unsigned, deps(s2, r2));
+  assert.equal(res.status, 401);
+  assert.deepEqual(s2.touched, []);
+  assert.deepEqual(r2.calls, []);
+});
+
 // ================= recepción y procesamiento =================
 test("webhook válido: 200 enseguida, se guarda crudo y after() registra UNA cuota con las cifras reales", async () => {
   const s = makeStore(); const r = makeReader();

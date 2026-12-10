@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoRecurring, bogotaIso, clampReason, createMercadoPagoProvider, sumCharges } from "../../src/lib/payments/mercadopago.ts";
+import { autoRecurring, bogotaIso, clampReason, createMercadoPagoProvider, sumCharges, webhookUrlFromSite } from "../../src/lib/payments/mercadopago.ts";
 import { getPaymentProvider, providerManagesSchedule } from "../../src/lib/payments/index.ts";
 import { mockProvider } from "../../src/lib/payments/mock.ts";
 import type { StartSubscriptionInput } from "../../src/lib/payments/provider.ts";
@@ -42,7 +42,7 @@ const make = (replies: Reply[], extra: Parameters<typeof createMercadoPagoProvid
   const { f, calls } = fakeFetch(replies);
   const provider = createMercadoPagoProvider({
     accessToken: () => FAKE_SECRET, sandbox: () => true, fetch: f, sleep: async () => {}, now: () => START,
-    backUrl: () => "https://lotus.example/", ...extra,
+    backUrl: () => "https://lotus.example/", notificationUrl: () => undefined, ...extra,
   });
   return { provider, calls };
 };
@@ -330,4 +330,20 @@ test("parseCardCheckout: mismas reglas del formulario clásico y solo lleva toke
   const bad = parseCardCheckout({ name: "", email: "no", phone: "123", terms: false });
   assert.ok(!bad.ok);
   if (!bad.ok) assert.deepEqual(Object.keys(bad.errors).sort(), ["email", "name", "phone", "terms"]);
+});
+
+test("notification_url por suscripción: https, sin barra doble; se omite si falta o no es https", async () => {
+  assert.equal(webhookUrlFromSite("https://lotus.example/"), "https://lotus.example/api/webhooks/mercadopago");
+  assert.equal(webhookUrlFromSite(" https://lotus.example "), "https://lotus.example/api/webhooks/mercadopago");
+  assert.equal(webhookUrlFromSite("http://lotus.example"), undefined);
+  assert.equal(webhookUrlFromSite(undefined), undefined);
+  assert.equal(webhookUrlFromSite(""), undefined);
+
+  const withUrl = make([created()], { notificationUrl: () => webhookUrlFromSite("https://lotus.example/") });
+  await withUrl.provider.startSubscription(input());
+  assert.equal((withUrl.calls[0].body as { notification_url?: string }).notification_url, "https://lotus.example/api/webhooks/mercadopago");
+
+  const without = make([created()], { notificationUrl: () => webhookUrlFromSite("http://lotus.example") });
+  await without.provider.startSubscription(input());
+  assert.ok(!("notification_url" in (without.calls[0].body as object)));
 });
