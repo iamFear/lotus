@@ -77,7 +77,7 @@ export function autoRecurring(input: { amountCop: number; frequency: string; ins
   return body;
 }
 
-interface MpPayment {
+export interface MpPayment {
   id?: number | string;
   status?: string;
   status_detail?: string;
@@ -115,7 +115,7 @@ export function rejectionMessage(message: string, sandbox: boolean): string | nu
   return null;
 }
 
-class MpHttpError extends Error {
+export class MpHttpError extends Error {
   readonly status: number;
   constructor(status: number) {
     super(`Mercado Pago respondió HTTP ${status}.`);
@@ -123,6 +123,92 @@ class MpHttpError extends Error {
     this.status = status;
   }
 }
+
+type MpCall = (method: "GET" | "POST" | "PUT", path: string, body?: unknown, idempotencyKey?: string) => Promise<{ status: number; json: unknown }>;
+
+/** Llamada HTTP a la API con el token de la cuenta de Lotus (se lee en cada llamada; nunca sale del servidor). */
+function createMpCaller(o: { getToken: () => string | undefined; doFetch: typeof fetch; timeoutMs: number }): MpCall {
+  return async (method, path, body, idempotencyKey) => {
+    const token = o.getToken();
+    if (!token) throw new Error("Falta MP_ACCESS_TOKEN en el servidor.");
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+    if (idempotencyKey) headers["X-Idempotency-Key"] = idempotencyKey;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), o.timeoutMs);
+    try {
+      const res = await o.doFetch(`${API}${path}`, {
+        method, headers, signal: ctl.signal, cache: "no-store",
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      let json: unknown = null;
+      try { json = await res.json(); } catch { /* cuerpo vacío o no JSON */ }
+      return { status: res.status, json };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
+
+// ---------- Lectura de recursos (webhooks y conciliación, MP-04) ----------
+// Lotus solo cree lo que consulta a Mercado Pago con SU token: nunca el cuerpo del aviso.
+
+export interface MpPaymentDetail extends MpPayment {
+  transaction_amount?: number;
+  currency_id?: string;
+  external_reference?: string | null;
+  date_approved?: string | null;
+}
+export interface MpPreapproval {
+  id?: string;
+  status?: string;
+  external_reference?: string | null;
+  next_payment_date?: string | null;
+  auto_recurring?: { transaction_amount?: number; currency_id?: string };
+}
+export interface MpAuthorizedPayment {
+  id?: number | string;
+  preapproval_id?: string;
+  date_created?: string;
+  status?: string;
+  transaction_amount?: number;
+  currency_id?: string;
+  payment?: { id?: number | string; status?: string } | null;
+}
+
+export interface MercadoPagoReader {
+  /** null = no existe (404). Cualquier otro fallo lanza (el aviso queda en error y se reintenta). */
+  getPayment(id: string): Promise<MpPaymentDetail | null>;
+  getPreapproval(id: string): Promise<MpPreapproval | null>;
+  getAuthorizedPayment(id: string): Promise<MpAuthorizedPayment | null>;
+  /** Cuotas de una suscripción. */
+  listAuthorizedPayments(preapprovalId: string): Promise<MpAuthorizedPayment[]>;
+}
+
+export function createMercadoPagoReader(opts: Pick<MercadoPagoOptions, "accessToken" | "fetch" | "timeoutMs"> = {}): MercadoPagoReader {
+  const call = createMpCaller({
+    getToken: opts.accessToken ?? (() => process.env.MP_ACCESS_TOKEN),
+    doFetch: opts.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a)),
+    timeoutMs: opts.timeoutMs ?? 15_000,
+  });
+  async function get<T>(path: string): Promise<T | null> {
+    const { status, json } = await call("GET", path);
+    if (status === 404) return null;
+    if (status !== 200 || !json || typeof json !== "object") throw new MpHttpError(status);
+    return json as T;
+  }
+  const enc = encodeURIComponent;
+  return {
+    getPayment: (id) => get<MpPaymentDetail>(`/v1/payments/${enc(id)}`),
+    getPreapproval: (id) => get<MpPreapproval>(`/preapproval/${enc(id)}`),
+    getAuthorizedPayment: (id) => get<MpAuthorizedPayment>(`/authorized_payments/${enc(id)}`),
+    async listAuthorizedPayments(preapprovalId) {
+      const r = await get<{ results?: unknown }>(`/authorized_payments/search?${new URLSearchParams({ preapproval_id: preapprovalId })}`);
+      return Array.isArray(r?.results) ? (r.results as MpAuthorizedPayment[]) : [];
+    },
+  };
+}
+
+export const mercadoPagoReader: MercadoPagoReader = createMercadoPagoReader();
 
 export function createMercadoPagoProvider(opts: MercadoPagoOptions = {}): PaymentProvider {
   const getToken = opts.accessToken ?? (() => process.env.MP_ACCESS_TOKEN);
@@ -139,25 +225,7 @@ export function createMercadoPagoProvider(opts: MercadoPagoOptions = {}): Paymen
   const lookupAttempts = opts.paymentLookupAttempts ?? 8;
   const lookupDelay = opts.paymentLookupDelayMs ?? 1500;
 
-  async function call(method: "GET" | "POST" | "PUT", path: string, body?: unknown, idempotencyKey?: string): Promise<{ status: number; json: unknown }> {
-    const token = getToken();
-    if (!token) throw new Error("Falta MP_ACCESS_TOKEN en el servidor.");
-    const headers: Record<string, string> = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
-    if (idempotencyKey) headers["X-Idempotency-Key"] = idempotencyKey;
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), timeoutMs);
-    try {
-      const res = await doFetch(`${API}${path}`, {
-        method, headers, signal: ctl.signal, cache: "no-store",
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
-      let json: unknown = null;
-      try { json = await res.json(); } catch { /* cuerpo vacío o no JSON */ }
-      return { status: res.status, json };
-    } finally {
-      clearTimeout(timer);
-    }
-  }
+  const call = createMpCaller({ getToken, doFetch, timeoutMs });
 
   async function findFirstPayment(preapprovalId: string, externalReference: string): Promise<MpPayment | null> {
     for (let i = 0; i < lookupAttempts; i++) {

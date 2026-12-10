@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "conciliar-mercadopago": {
+      "schedule": "0 * * * *",
+      "path": "/api/cron/conciliar",
+      "requestMethod": "GET"
+    }
+  }
+}
