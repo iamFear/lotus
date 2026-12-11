@@ -428,7 +428,7 @@ assert.equal((await svc(`select kind from public.transactions where id='${cbk.ou
 console.log("  ✓ lotus_record_reversal: parcial, total, contracargo, idempotente, nunca supera el cobro, solo servidor");
 
 // Migración idempotente: volver a correrla no rompe nada ni duplica columnas.
-await db.exec(fs.readFileSync(dir + "20261210230000_net_explained.sql", "utf8"));
+await db.exec(fs.readFileSync(dir + "20261211010410_net_explained.sql", "utf8"));
 console.log("  ✓ migración MP-05 re-ejecutable");
 
 console.log("\nSQL: TODO OK");
