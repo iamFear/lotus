@@ -10,7 +10,7 @@ import {
   isFrequency, monthlyEquivalent, parseCop, summarizeTerms, type Frequency,
 } from "@/lib/links/model";
 import { ACTIVE_BILLING_MODEL, BETA_EFFECTIVE_PLAN, chargeBreakdown, releaseTermForPlan } from "@/lib/payments/billing";
-import { MP_PERCENT_BPS, RELEASE_TERMS } from "@/lib/payments/fees";
+import { MP_PERCENT_RATE, MP_PERCENT_SCALE, RELEASE_TERMS } from "@/lib/payments/fees";
 import { cop } from "@/lib/format";
 
 const PRESET_CHARGES = [3, 6, 12, 24];
@@ -40,7 +40,7 @@ export function LinkForm({ merchantName }: { merchantName: string }) {
   const terms = summarizeTerms(preview);
   const breakdown = validAmount ? chargeBreakdown(amountCop) : null;
   const termInfo = RELEASE_TERMS.find((x) => x.id === releaseTermForPlan(BETA_EFFECTIVE_PLAN)) ?? RELEASE_TERMS[0];
-  const percentLabel = (MP_PERCENT_BPS / 100).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const percentLabel = ((MP_PERCENT_RATE * 100) / MP_PERCENT_SCALE).toLocaleString("es-CO", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
   const gatewayFee = breakdown?.gatewayFeeCop ?? 0;
   const lotusFee = breakdown?.lotusFeeCop ?? 0;
   const net = breakdown?.netCop ?? 0;

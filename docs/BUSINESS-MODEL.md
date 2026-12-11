@@ -38,7 +38,7 @@ Reglas:
 
 ## Lo que cuesta la pasarela
 
-Mercado Pago descuenta su comisión en la cuenta de Lotus y Lotus la traslada al comercio sin margen. La cuenta de Lotus recibe el dinero el mismo día, así que todos los cobros pagan la tarifa de Suscripciones de Mercado Pago Colombia del mismo día: 3,29 % + $800 por cobro, más IVA 19 % sobre la comisión, y las retenciones que apliquen (en la fuente e ICA según la ciudad). El monto mínimo por cuota es $1.600. La herramienta de suscripciones es gratis. Lotus muestra la estimación antes de crear el link y la cifra real con cada cobro.
+Mercado Pago descuenta su comisión en la cuenta de Lotus y Lotus la traslada al comercio sin margen. La cuenta de Lotus recibe el dinero el mismo día, así que todos los cobros pagan la tarifa de Suscripciones de Mercado Pago Colombia del mismo día: 3,294 % + $800 por cobro, más IVA 19 % sobre la comisión, y las retenciones que apliquen (en la fuente e ICA según la ciudad). El monto mínimo por cuota es $1.600. La herramienta de suscripciones es gratis. Lotus muestra la estimación antes de crear el link y la cifra real con cada cobro.
 
 ## Por qué gana Lotus
 
