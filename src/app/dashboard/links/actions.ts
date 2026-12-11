@@ -7,11 +7,17 @@ import { parseLinkInput, TITLE_MAX, type LinkFieldErrors } from "@/lib/links/mod
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { cancelSubscriptionById, chargeNextInstallment } from "@/lib/checkout/charges";
 import { merchantMayActivateLinks } from "@/lib/payouts/server";
+import { countActiveLinks, loadMerchantPlan } from "@/lib/plan/server";
+import { decideNewLink, LINK_LIMIT_MESSAGE, PLAN_PAGE } from "@/lib/plan/limits";
+import { getPlan } from "@/lib/payments/billing";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 const NEEDS_PAYOUT_ACCOUNT = "Antes de activar links registra tus datos de liquidación en Ajustes: ahí te enviaremos tu dinero.";
 
 export interface LinkFormState {
   error?: string;
+  /** Si hay, el error es por el límite del plan y la pantalla muestra un enlace a esa ruta. */
+  planHref?: string;
   fieldErrors?: LinkFieldErrors;
   /** Valores enviados, para no vaciar el formulario tras un error. */
   values?: Record<string, string>;
@@ -20,6 +26,20 @@ export interface LinkFormState {
 const FIELDS = ["title", "description", "amount", "frequency", "duration", "installments"] as const;
 const echo = (form: FormData): Record<string, string> =>
   Object.fromEntries(FIELDS.map((k) => [k, String(form.get(k) ?? "").slice(0, 600)]));
+
+const PLAN_CHECK_FAILED = "No pudimos verificar los límites de tu plan. Inténtalo de nuevo en un momento.";
+
+/**
+ * B-23: ¿el comercio puede tener un link activo más? Se consulta en el servidor justo antes de escribir
+ * (crear, duplicar o reactivar). Solo cuenta si el plan tiene tope de links; si no se puede contar, falla cerrado.
+ */
+async function linkLimitBlock(sb: SupabaseClient, userId: string): Promise<{ message: string; planHref?: string } | null> {
+  const plan = await loadMerchantPlan(sb, userId);
+  if (getPlan(plan.planId).maxActiveLinks === null) return null;
+  const active = await countActiveLinks(sb, userId);
+  if (active === null) return { message: PLAN_CHECK_FAILED };
+  return decideNewLink(plan.planId, active).allowed ? null : { message: LINK_LIMIT_MESSAGE, planHref: PLAN_PAGE };
+}
 
 const isUuid = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -33,6 +53,9 @@ export async function createLinkAction(_prev: LinkFormState, form: FormData): Pr
   const { sb, userId } = await requireMerchant();
   // B-16: con un proveedor real, un link solo se activa si el comercio registró dónde recibir su dinero.
   if (!(await merchantMayActivateLinks(sb))) return { values, error: NEEDS_PAYOUT_ACCOUNT };
+  // B-23: límite de links activos del plan, en el servidor y pegado a la escritura.
+  const blocked = await linkLimitBlock(sb, userId);
+  if (blocked) return { values, error: blocked.message, planHref: blocked.planHref };
   // La base genera el slug aleatorio; si choca (muy improbable) se reintenta.
   for (let attempt = 0; attempt < 3; attempt++) {
     const { data, error } = await sb
@@ -54,8 +77,17 @@ export async function setLinkStatusAction(form: FormData): Promise<void> {
   const id = form.get("id");
   const status = form.get("status");
   if (!isUuid(id) || (status !== "activo" && status !== "pausado" && status !== "archivado")) return;
-  const { sb } = await requireMerchant();
+  const { sb, userId } = await requireMerchant();
   if (status === "activo" && !(await merchantMayActivateLinks(sb))) redirect("/dashboard/ajustes?falta=liquidacion");
+  if (status === "activo") {
+    // Reanudar (o reactivar) un link cuenta como un link activo más; si ya estaba activo no cambia nada.
+    const { data: current } = await sb.from("payment_links").select("status").eq("id", id).maybeSingle();
+    if (!current) return;
+    if (current.status !== "activo") {
+      const blocked = await linkLimitBlock(sb, userId);
+      if (blocked) redirect(`/dashboard/links?limite=${blocked.planHref ? "links" : "error"}`);
+    }
+  }
   await sb.from("payment_links").update({ status }).eq("id", id); // RLS: solo los suyos
   revalidatePath("/dashboard/links");
   revalidatePath(`/dashboard/links/${id}`);
@@ -86,6 +118,8 @@ export async function duplicateLinkAction(form: FormData): Promise<void> {
   if (!isUuid(id)) return;
   const { sb, userId } = await requireMerchant();
   if (!(await merchantMayActivateLinks(sb))) redirect("/dashboard/ajustes?falta=liquidacion");
+  const blocked = await linkLimitBlock(sb, userId);
+  if (blocked) redirect(`/dashboard/links?limite=${blocked.planHref ? "links" : "error"}`);
   const { data: src } = await sb
     .from("payment_links")
     .select("title, description, amount_cop, frequency, installments")

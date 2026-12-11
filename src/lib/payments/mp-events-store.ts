@@ -90,6 +90,13 @@ export function createSupabaseEventStore(getAdmin: () => SupabaseClient | null):
       });
       const row = Array.isArray(data) ? data[0] : data;
       if (error || !row) fail(error?.message ?? "recordCharge", error);
+      // B-25: la comisión de Lotus (ya incluida en fee_cop) se guarda aparte para la línea propia del neto.
+      // Complementario como setChargeDetails: un fallo no puede deshacer ni repetir el cobro ya registrado.
+      if (a.lotusFeeCop > 0 && a.status === "aprobada") {
+        await db().rpc("lotus_set_charge_lotus_fee", {
+          p_provider: PROVIDER, p_provider_ref: a.providerRef, p_lotus_fee_cop: a.lotusFeeCop,
+        }).then(() => undefined, () => undefined);
+      }
       return { chargeId: row.out_charge_id as string, created: Boolean(row.created) };
     },
 

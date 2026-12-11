@@ -28,6 +28,8 @@ export interface Transaction {
   parentId?: string;
   /** Solo cobros de cuentas reales (B-25): comisión de la pasarela con IVA incluido y retenciones, en COP. */
   fee?: number;
+  /** Parte de `fee` que es comisión de Lotus (plan Gratis, 1 %); el resto es de la pasarela. 0 o ausente = ninguna. */
+  lotusFee?: number;
   withholding?: number;
   /** Neto que informa la pasarela (solo para conciliar). null = no lo informó. */
   mpNet?: number | null;

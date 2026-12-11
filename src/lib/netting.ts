@@ -1,7 +1,7 @@
 // Neto explicado de un cobro y de un periodo (docs/SPEC.md B-25). Funciones puras, en pesos enteros:
 // sin red ni fechas implícitas, para probarlas igual con datos de Postgres que con datos simulados.
 //
-//   neto = monto bruto − comisión de Mercado Pago (con IVA) − retenciones
+//   neto = monto bruto − comisión de Mercado Pago (con IVA) − comisión de Lotus (plan Gratis) − retenciones
 //
 // Mercado Pago informa la comisión con el IVA incluido y sin desglose (el reporte de liberaciones la
 // define como «Incluye IVA»), así que el IVA se DERIVA: base = comisión / 1,19 redondeada al peso
@@ -17,9 +17,11 @@ export interface ChargeNet {
   feeBase: number;
   /** IVA de la comisión (derivado). */
   feeVat: number;
+  /** Comisión de Lotus del plan (Gratis: 1 % del cobro; sin IVA derivado). 0 = no aplica. */
+  lotusFee: number;
   /** Retenciones (en la fuente, ICA…) que reportó la pasarela. */
   withholding: number;
-  /** gross − feeBase − feeVat − withholding. */
+  /** gross − feeBase − feeVat − lotusFee − withholding. */
   net: number;
 }
 
@@ -45,8 +47,10 @@ export function chargeNet(t: Transaction): ChargeNet | null {
   if (!hasBreakdown(t)) return null;
   const fee = t.fee ?? 0;
   const withholding = t.withholding ?? 0;
-  const { base, vat } = splitFeeVat(fee);
-  return { gross: t.amount, feeBase: base, feeVat: vat, withholding, net: t.amount - fee - withholding };
+  // `fee` es la comisión total guardada; la de Lotus va aparte y el IVA solo se deriva de la de Mercado Pago.
+  const lotusFee = Math.min(Math.max(t.lotusFee ?? 0, 0), fee);
+  const { base, vat } = splitFeeVat(fee - lotusFee);
+  return { gross: t.amount, feeBase: base, feeVat: vat, lotusFee, withholding, net: t.amount - fee - withholding };
 }
 
 /**

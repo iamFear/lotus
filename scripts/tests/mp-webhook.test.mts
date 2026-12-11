@@ -474,7 +474,9 @@ test("lector: usa el token de Lotus, 404 = null y otros fallos lanzan", async ()
 });
 
 test("cifras: usa la comisión real si es coherente; si no, la estimación y retención 0", () => {
-  assert.deepEqual(chargeFigures(50_000, approved()), { feeCop: 2_912, withholdingCop: 957 });
+  assert.deepEqual(chargeFigures(50_000, approved()), { feeCop: 2_912, lotusFeeCop: 0, withholdingCop: 957 });
+  // Plan Gratis: la comisión de Lotus (1 %) se suma a la real de Mercado Pago y queda separada.
+  assert.deepEqual(chargeFigures(50_000, approved(), "gratis"), { feeCop: 2_912 + 500, lotusFeeCop: 500, withholdingCop: 957 });
   const noDetails = chargeFigures(50_000, approved({ charges_details: [] }));
   assert.equal(noDetails.withholdingCop, 0);
   assert.ok(noDetails.feeCop > 0 && noDetails.feeCop < 50_000);

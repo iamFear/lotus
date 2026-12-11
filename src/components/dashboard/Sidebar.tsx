@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { LayoutDashboard, Link as LinkIcon, Settings, Users } from "lucide-react";
+import { Gauge, LayoutDashboard, Link as LinkIcon, Settings, Users } from "lucide-react";
 import { signOutAction } from "@/app/auth/actions";
 
-export type NavKey = "resumen" | "links" | "suscriptores" | "ajustes";
+export type NavKey = "resumen" | "links" | "suscriptores" | "plan" | "ajustes";
 
 interface Item { key: NavKey | "pagos" | "payouts"; label: string; href?: string; needsAccount?: boolean; Icon?: typeof Users }
 
@@ -14,6 +14,7 @@ const ITEMS: Item[] = [
   { key: "suscriptores", label: "Suscriptores", href: "/dashboard/suscriptores", needsAccount: true, Icon: Users },
   { key: "pagos", label: "Pagos" },
   { key: "payouts", label: "Payouts" },
+  { key: "plan", label: "Mi plan", href: "/dashboard/plan", needsAccount: true, Icon: Gauge },
   { key: "ajustes", label: "Ajustes y saldo", href: "/dashboard/ajustes", needsAccount: true, Icon: Settings },
 ];
 

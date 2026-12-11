@@ -10,8 +10,9 @@ Revisado el 8 dic 2026. Reemplaza el esquema anterior (Starter / Grow / Scale co
 |---|---|---|---|
 | Precio mensual | $0 | $29.900 | $79.900 |
 | Precio anual (2 meses gratis) | — | $299.000 | $799.000 |
-| Links activos | 3 | Ilimitados | Ilimitados |
-| Suscriptores activos | 25 | 300 | Ilimitados |
+| Links activos | 1 | Ilimitados | Ilimitados |
+| Suscriptores activos | Ilimitados | 300 | Ilimitados |
+| Comisión de Lotus | 1 % por cobro aprobado | Sin comisión de Lotus | Sin comisión de Lotus |
 | Cobrado con Lotus al mes | Hasta $2.000.000 | Hasta $15.000.000 | Hasta $60.000.000 |
 | Cuándo se retira el dinero de cada cobro | A 14 días (T+14) | El mismo día (T+0) | El mismo día (T+0) |
 | Historial en el dashboard | 3 meses | Completo | Completo |
@@ -29,8 +30,9 @@ Reglas:
 2. Si pasa el tope de monto cobrado, tiene un mes de gracia antes de que se le pida subir de plan.
 3. Retirar el mismo día (T+0) es función de Premium y Pro. En Gratis el dinero de cada cobro se puede retirar a los 14 días. El plazo no cambia la comisión: Lotus guarda el dinero hasta que se cumple.
 4. El plan se descuenta del saldo por liquidar o se paga con una suscripción de Mercado Pago.
-5. **Durante la beta en sandbox todo es gratis**, con los límites de Premium. Los planes se muestran para medir intención de compra.
-6. Precios finales, sin IVA adicional mientras Lotus no sea responsable de IVA. Las funciones que aún no existen se muestran como «próximamente».
+5. **Comisión de Lotus del plan Gratis (decidida el 11 dic):** 1 % sobre cada cobro aprobado (un solo redondeo al peso, sin fijo; p. ej. $100.000 → $1.000). Es distinta de la de Mercado Pago, se suma a ella y se muestra como línea propia en el neto. Premium, Pro y A medida no pagan ese 1 %; su ingreso es la suscripción del plan. Se calcula con el plan real del comercio, nunca con uno simulado.
+6. **Durante la beta en sandbox todo es gratis**, con los límites de Premium. Los planes se muestran para medir intención de compra.
+7. Precios finales, sin IVA adicional mientras Lotus no sea responsable de IVA. Las funciones que aún no existen se muestran como «próximamente».
 
 ## Modelo alterno (guardado): comisión por cuota
 

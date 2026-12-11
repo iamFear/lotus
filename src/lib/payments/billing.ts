@@ -23,6 +23,8 @@ export interface LotusPlan {
   maxActiveSubscribers: number | null;
   /** Tope de monto cobrado al mes (inclusivo); null = sin tope. */
   maxMonthlyCop: number | null;
+  /** Comisión de Lotus sobre cada cobro aprobado, en puntos básicos (100 = 1 %). Distinta de la de Mercado Pago. */
+  lotusFeeBps: number;
   /** Meses de historial visibles; null = completo. */
   historyMonths: number | null;
   /** Cuándo puede retirar el comercio. No cambia la comisión: todos pagan la tarifa del mismo día. */
@@ -38,25 +40,25 @@ export interface LotusPlan {
 export const LOTUS_PLANS: readonly LotusPlan[] = [
   {
     id: "gratis", nombre: "Gratis", priceCop: 0,
-    maxActiveLinks: 3, maxActiveSubscribers: 25, maxMonthlyCop: 2_000_000, historyMonths: 3,
+    maxActiveLinks: 1, maxActiveSubscribers: null, maxMonthlyCop: 2_000_000, lotusFeeBps: 100, historyMonths: 3,
     releaseTerm: "t14", customBranding: false, csvExport: false, emailReminders: false,
     teamSeats: 1, multiBrand: false, support: "correo",
   },
   {
     id: "premium", nombre: "Premium", priceCop: 29_900, annualPriceCop: 299_000,
-    maxActiveLinks: null, maxActiveSubscribers: 300, maxMonthlyCop: 15_000_000, historyMonths: null,
+    maxActiveLinks: null, maxActiveSubscribers: 300, maxMonthlyCop: 15_000_000, lotusFeeBps: 0, historyMonths: null,
     releaseTerm: "t0", customBranding: true, csvExport: true, emailReminders: true,
     teamSeats: 1, multiBrand: false, support: "whatsapp",
   },
   {
     id: "pro", nombre: "Pro", priceCop: 79_900, annualPriceCop: 799_000,
-    maxActiveLinks: null, maxActiveSubscribers: null, maxMonthlyCop: 60_000_000, historyMonths: null,
+    maxActiveLinks: null, maxActiveSubscribers: null, maxMonthlyCop: 60_000_000, lotusFeeBps: 0, historyMonths: null,
     releaseTerm: "t0", customBranding: true, csvExport: true, emailReminders: true,
     teamSeats: 5, multiBrand: true, support: "whatsapp_prioritario",
   },
   {
     id: "a_medida", nombre: "A medida", priceCop: null,
-    maxActiveLinks: null, maxActiveSubscribers: null, maxMonthlyCop: null, historyMonths: null,
+    maxActiveLinks: null, maxActiveSubscribers: null, maxMonthlyCop: null, lotusFeeBps: 0, historyMonths: null,
     releaseTerm: "t0", customBranding: true, csvExport: true, emailReminders: true,
     teamSeats: null, multiBrand: true, support: "dedicado",
   },
@@ -68,6 +70,15 @@ export const LOTUS_PLANS: readonly LotusPlan[] = [
  */
 export const BETA_FREE = true;
 export const BETA_EFFECTIVE_PLAN: PlanId = "premium";
+
+/**
+ * Plan REAL del comercio para cobrar comisiones. Nunca el plan que un administrador simula en su cuenta:
+ * simular sirve para probar límites, no cambia lo que se cobra. En la beta es BETA_EFFECTIVE_PLAN (Premium → 0 %).
+ * Cuando exista el plan contratado por comercio, este es el único punto que cambia.
+ */
+export function realPlanId(): PlanId {
+  return BETA_EFFECTIVE_PLAN;
+}
 
 export function getPlan(id: PlanId): LotusPlan {
   return LOTUS_PLANS.find((p) => p.id === id) ?? LOTUS_PLANS[0];
@@ -131,6 +142,17 @@ export function lotusFeePerCharge(amountCop: number, model: BillingModel = ACTIV
   return model === "por_cobro" ? perChargeLotusFee(amountCop) : 0;
 }
 
+/**
+ * Comisión de Lotus del plan sobre un cobro aprobado, en COP enteros (0 si el plan no cobra).
+ * Un solo redondeo al peso (mitades hacia arriba), sin fijo: round(monto × bps / 10.000).
+ */
+export function lotusFeeForPlan(planId: PlanId, amountCop: number): number {
+  const bps = getPlan(planId).lotusFeeBps;
+  if (bps === 0) return 0;
+  if (!Number.isSafeInteger(amountCop) || amountCop <= 0) throw new RangeError("amountCop debe ser un entero positivo");
+  return Math.floor((amountCop * bps + 5_000) / 10_000);
+}
+
 export interface ChargeBreakdown {
   amountCop: number;
   gatewayFeeCop: number;
@@ -139,14 +161,17 @@ export interface ChargeBreakdown {
   netCop: number;
 }
 
-/** Desglose de un cobro: comisión estimada de la pasarela (única, tarifa del mismo día) + Lotus (si aplica) y neto. */
+/**
+ * Desglose de un cobro: comisión estimada de la pasarela (única, tarifa del mismo día) + comisión de Lotus
+ * (con el modelo «plan», la del plan REAL; con el alterno «por_cobro», la de 1,5 % + $300, sin sumar las dos) y neto.
+ */
 export function chargeBreakdown(
   amountCop: number,
-  opts: { model?: BillingModel } = {},
+  opts: { model?: BillingModel; planId?: PlanId } = {},
 ): ChargeBreakdown {
-  const { model = ACTIVE_BILLING_MODEL } = opts;
+  const { model = ACTIVE_BILLING_MODEL, planId = realPlanId() } = opts;
   const gatewayFeeCop = mpFeeEstimate(amountCop);
-  const lotusFeeCop = lotusFeePerCharge(amountCop, model);
+  const lotusFeeCop = model === "por_cobro" ? lotusFeePerCharge(amountCop, model) : lotusFeeForPlan(planId, amountCop);
   const totalFeeCop = gatewayFeeCop + lotusFeeCop;
   return { amountCop, gatewayFeeCop, lotusFeeCop, totalFeeCop, netCop: amountCop - totalFeeCop };
 }

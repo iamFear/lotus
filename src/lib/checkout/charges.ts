@@ -61,16 +61,23 @@ export async function chargeNextInstallment(
 
   const terms = { frequency: sub.frequency, installments: sub.installments };
   const next = nextChargeAfter(new Date(sub.started_at), terms, installmentNo);
+  const breakdown = chargeBreakdown(amountCop); // plan REAL del comercio (nunca el simulado)
   const { error } = await admin.rpc("lotus_apply_charge", {
     p_subscription_id: sub.id,
     p_installment_no: installmentNo,
     p_due_at: sub.next_charge_at ?? new Date().toISOString(),
-    p_fee_cop: result.status === "approved" ? chargeBreakdown(amountCop).totalFeeCop : 0,
+    p_fee_cop: result.status === "approved" ? breakdown.totalFeeCop : 0,
     p_status: result.status === "approved" ? "aprobada" : "fallida",
     p_provider_ref: result.status === "approved" ? result.chargeRef : null,
     p_next_charge_at: next?.toISOString() ?? null,
   });
   if (error) return { ok: false, error: "No pudimos registrar el cobro. Inténtalo de nuevo." };
+  // B-25: la comisión de Lotus se guarda aparte (ya va incluida en fee_cop) para mostrarla como línea propia.
+  if (result.status === "approved" && breakdown.lotusFeeCop > 0 && result.chargeRef) {
+    await admin.rpc("lotus_set_charge_lotus_fee", {
+      p_provider: sub.provider, p_provider_ref: result.chargeRef, p_lotus_fee_cop: breakdown.lotusFeeCop,
+    });
+  }
   return result.status === "approved" ? { ok: true } : { ok: false, error: result.reason };
 }
 

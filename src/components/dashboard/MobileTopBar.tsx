@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { LogOut } from "lucide-react";
+import Link from "next/link";
+import { Gauge, LogOut } from "lucide-react";
 import { signOutAction } from "@/app/auth/actions";
 
 function initials(name?: string, business?: string): string {
@@ -76,6 +77,11 @@ export function MobileTopBar({
                 </p>
               </div>
               <div className="my-1 border-t border-[#EEE9FB]" />
+              {!demo && (
+                <Link href="/dashboard/plan" role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
+                  <Gauge aria-hidden="true" className="h-4 w-4" /> Mi plan y uso
+                </Link>
+              )}
               {onLogout ? (
                 <button type="button" role="menuitem" onClick={onLogout} className={itemClass}>
                   <LogOut aria-hidden="true" className="h-4 w-4" /> Cerrar sesión
