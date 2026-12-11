@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSupabaseServer } from "@/lib/supabase/server";
 import { normalizeCaptchaToken, normalizeEmail, parseRegister, type FieldErrors } from "@/lib/auth/validation";
+import { guardRate, RATE_LIMIT_MESSAGE } from "@/lib/security/guard";
 
 export interface AuthState {
   error?: string;
@@ -45,6 +46,10 @@ export async function signUpAction(_prev: AuthState, form: FormData): Promise<Au
   const supabase = await getSupabaseServer();
   if (!supabase) return { values, error: NOT_CONFIGURED };
 
+  // B-27 (b): por IP y por correo. El mensaje no depende de si el correo existe.
+  const rate = await guardRate("register", { email });
+  if (!rate.allowed) return { values, error: RATE_LIMIT_MESSAGE };
+
   const origin = await siteOrigin();
   if (!origin) return { values, error: "El registro no está disponible: falta configurar la URL del sitio." };
 
@@ -81,6 +86,10 @@ export async function signInAction(_prev: AuthState, form: FormData): Promise<Au
 
   const supabase = await getSupabaseServer();
   if (!supabase) return { values, error: NOT_CONFIGURED };
+
+  // B-27 (b): por IP y por correo (cuenten o no existan: el contador no distingue). Mismo mensaje en ambos casos.
+  const rate = await guardRate("login", { email });
+  if (!rate.allowed) return { values, error: RATE_LIMIT_MESSAGE };
 
   const { error } = await supabase.auth.signInWithPassword({
     email,

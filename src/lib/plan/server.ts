@@ -1,7 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isAdmin } from "@/lib/payouts/admin";
-import { resolveEffectivePlan, type EffectivePlan } from "./effective";
+import { maxActiveLinksFor, resolveEffectivePlan, type EffectivePlan } from "./effective";
+import type { PlanId } from "@/lib/payments/billing";
 import {
   ACTIVE_LINK_STATUS, LIVE_SUBSCRIPTION_STATUSES, parseUsageRow, type PlanUsage,
 } from "./usage";
@@ -49,4 +50,14 @@ export async function countLiveSubscribers(client: SupabaseClient, userId: strin
 export async function loadPlanContext(client: SupabaseClient, userId: string) {
   const [plan, usage] = await Promise.all([loadMerchantPlan(client, userId), loadPlanUsage(client, userId)]);
   return { plan, usage };
+}
+
+/**
+ * Copia el tope de links del plan efectivo a `profiles.max_active_links` (lo aplica el trigger de la base, B-27 c).
+ * Solo el servidor con service role puede escribirla. Se llama cuando cambia el plan efectivo (hoy: la simulación del
+ * administrador; en la beta el plan real es Premium → null). Cuando haya cobro real de planes, llamar aquí al cambiar de plan.
+ */
+export async function syncMaxActiveLinks(admin: SupabaseClient, userId: string, planId: PlanId): Promise<boolean> {
+  const { error } = await admin.from("profiles").update({ max_active_links: maxActiveLinksFor(planId) }).eq("id", userId);
+  return !error;
 }

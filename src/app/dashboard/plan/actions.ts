@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireMerchant } from "@/lib/links/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { isAdmin } from "@/lib/payouts/admin";
+import { maxActiveLinksFor, resolveEffectivePlan } from "@/lib/plan/effective";
 
 /**
  * «Quiero este plan» (B-23): solo registra el interés, sin cobrar nada. Una vez por plan y comercio: pulsar dos
@@ -32,7 +33,11 @@ export async function simulatePlanAction(form: FormData): Promise<void> {
   if (!isAdmin(userId)) return;
   const admin = getSupabaseAdmin();
   if (!admin) redirect("/dashboard/plan?simular=error");
-  const { error } = await admin.from("profiles").update({ plan_simulated: choice === "beta" ? null : choice }).eq("id", userId);
+  // El tope de links del plan simulado viaja en la misma escritura: la base lo aplica aunque se llame directo a la API (B-27 c).
+  const simulated = choice === "beta" ? null : choice;
+  const { planId } = resolveEffectivePlan({ userIsAdmin: true, simulated });
+  const { error } = await admin.from("profiles")
+    .update({ plan_simulated: simulated, max_active_links: maxActiveLinksFor(planId) }).eq("id", userId);
   if (error) redirect("/dashboard/plan?simular=error");
   revalidatePath("/dashboard", "layout");
 }

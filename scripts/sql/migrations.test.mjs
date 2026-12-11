@@ -609,4 +609,129 @@ assert.equal((await svc(`select count(*)::int n from public.plan_interest where 
 assert.equal((await svc(`select plan_simulated from public.profiles where id='${P}'`)).rows[0].plan_simulated, "pro");
 console.log("  ✓ migración MP-06 re-ejecutable");
 
+
+// =====================================================================================================
+// MP-07 · parte 1 · endurecimiento (20261211140000_hardening.sql)
+// =====================================================================================================
+const HARD = "20261211140000_hardening.sql";
+const hit = async (key, limit, win) => (await svc(`select * from public.lotus_rate_hit('${key}', ${limit}, ${win})`)).rows[0];
+
+// --- (b) lotus_rate_hit ---
+{
+  const k = "k_exact";
+  const out = [];
+  for (let i = 0; i < 5; i++) out.push(await hit(k, 3, 86400));
+  assert.deepEqual(out.map((r) => r.allowed), [true, true, true, false, false], "límite exacto: pasan 3, el 4.º y el 5.º no");
+  assert.ok(out[3].retry_after_seconds >= 1 && out[3].retry_after_seconds <= 86400);
+  assert.equal((await hit("k_otra", 3, 86400)).allowed, true, "otra llave, otro contador");
+  assert.equal((await svc(`select count from public.rate_limits where key='${k}'`)).rows[0].count, 5);
+  console.log("  ✓ lotus_rate_hit: límite exacto, llaves independientes y retry_after");
+
+  // Atómico: 25 intentos concurrentes con tope 7 → exactamente 7 permitidos.
+  const burst = await Promise.all(Array.from({ length: 25 }, () => hit("k_burst", 7, 86400)));
+  assert.equal(burst.filter((r) => r.allowed).length, 7, "UPSERT atómico: nunca se pasa del tope");
+  assert.equal((await svc(`select count from public.rate_limits where key='k_burst'`)).rows[0].count, 25);
+  console.log("  ✓ lotus_rate_hit: atómico bajo concurrencia");
+
+  // Ventana: al pasar a la siguiente se reinicia (se espera más que la ventana de 1 s).
+  assert.equal((await hit("k_win", 1, 1)).allowed, true);
+  await new Promise((r) => setTimeout(r, 1150));
+  assert.equal((await hit("k_win", 1, 1)).allowed, true, "nueva ventana, contador nuevo");
+  assert.equal((await svc(`select count(*)::int n from public.rate_limits where key='k_win'`)).rows[0].n, 2, "una fila por ventana");
+  console.log("  ✓ lotus_rate_hit: la ventana fija se reinicia");
+
+  // Argumentos inválidos.
+  for (const [args, why] of [["''", "llave vacía"], ["'a', 0, 60", "límite 0"], ["'a', 5, 0", "ventana 0"], ["'a', 5, 86401", "ventana > 1 día"]]) {
+    const call = args.startsWith("'a'") ? `select * from public.lotus_rate_hit(${args})` : `select * from public.lotus_rate_hit('', 5, 60)`;
+    await assert.rejects(svc(call), undefined, why);
+  }
+  console.log("  ✓ lotus_rate_hit: rechaza argumentos inválidos");
+
+  // Permisos: solo service_role; la tabla no se lee ni se escribe desde el cliente; RLS activa y sin políticas.
+  await denied("authenticated", A, `select * from public.lotus_rate_hit('x', 5, 60)`, "authenticated no ejecuta lotus_rate_hit");
+  await denied("anon", null, `select * from public.lotus_rate_hit('x', 5, 60)`, "anon no ejecuta lotus_rate_hit");
+  await denied("authenticated", A, `select * from public.rate_limits`, "authenticated no lee rate_limits");
+  await denied("authenticated", A, `insert into public.rate_limits (key, window_start, count) values ('x', now(), 1)`, "authenticated no escribe rate_limits");
+  await denied("anon", null, `select * from public.rate_limits`, "anon no lee rate_limits");
+  await denied("authenticated", A, `select public.lotus_rate_purge()`, "authenticated no ejecuta lotus_rate_purge");
+  const rls = (await db.query(`select relrowsecurity from pg_class where oid = 'public.rate_limits'::regclass`)).rows[0];
+  assert.equal(rls.relrowsecurity, true, "RLS activada");
+  assert.equal((await db.query(`select count(*)::int n from pg_policies where schemaname='public' and tablename='rate_limits'`)).rows[0].n, 0, "sin políticas");
+  const fn = (await db.query(`select prosecdef, proconfig from pg_proc where proname='lotus_rate_hit'`)).rows[0];
+  assert.equal(fn.prosecdef, true, "SECURITY DEFINER");
+  assert.ok(fn.proconfig.some((c) => /^search_path=/.test(c)), "search_path fijado");
+  console.log("  ✓ rate_limits: solo service_role, RLS sin políticas, SECURITY DEFINER con search_path vacío");
+
+  // Purga.
+  await svc(`insert into public.rate_limits (key, window_start, count) values ('k_viejo', now() - interval '3 days', 9), ('k_reciente', now() - interval '1 hour', 1)`);
+  const purged = (await svc(`select public.lotus_rate_purge() as n`)).rows[0].n;
+  assert.ok(purged >= 1);
+  assert.equal((await svc(`select count(*)::int n from public.rate_limits where key='k_viejo'`)).rows[0].n, 0);
+  assert.equal((await svc(`select count(*)::int n from public.rate_limits where key='k_reciente'`)).rows[0].n, 1);
+  await assert.rejects(svc(`select public.lotus_rate_purge(interval '1 hour')`), undefined, "no deja purgar ventanas aún vigentes");
+  console.log("  ✓ lotus_rate_purge: borra lo viejo, conserva lo reciente");
+}
+
+// --- (c) tope de links activos ---
+{
+  const R = await mk("r@x.co", "Rho"), S = await mk("s@x.co", "Sigma");
+  const ins = (uid, title) => as("authenticated", uid, () => db.query(
+    `insert into public.payment_links (user_id,title,amount_cop,frequency) values ('${uid}','${title}',5000,'mensual') returning id`));
+  const limitErr = (p) => assert.rejects(p, (e) => /plan_link_limit/.test(e.message));
+  const setStatus = (uid, id, st) => as("authenticated", uid, () => db.query(`update public.payment_links set status='${st}' where id='${id}'`));
+
+  // El cliente no puede escribir el tope.
+  await denied("authenticated", R, `update public.profiles set max_active_links = 99 where id='${R}'`, "authenticated no escribe max_active_links");
+  assert.equal((await svc(`select max_active_links from public.profiles where id='${R}'`)).rows[0].max_active_links, null, "por defecto sin tope");
+  await assert.rejects(svc(`update public.profiles set max_active_links = -1 where id='${R}'`), undefined, "no admite negativos");
+
+  // Sin tope (nulo): se crean los que sean.
+  for (let i = 0; i < 3; i++) await ins(R, `Libre ${i}`);
+  console.log("  ✓ max_active_links nulo: sin tope");
+
+  // Tope 1: el 2.º alta desde el cliente falla con el código estable.
+  await svc(`update public.profiles set max_active_links = 1 where id='${S}'`);
+  const first = (await ins(S, "Primero")).rows[0].id;
+  await limitErr(ins(S, "Segundo"));
+  console.log("  ✓ authenticated con max_active_links=1: el 2.º insert falla con plan_link_limit");
+
+  // Pausar y archivar siempre; reactivar solo si cabe; un link activo que cambia otros campos o se «reactiva» a sí mismo pasa.
+  await setStatus(S, first, "pausado");
+  const second = (await ins(S, "Segundo ahora sí")).rows[0].id; // el cupo quedó libre
+  await limitErr(setStatus(S, first, "activo"));                // reactivar el pausado superaría el tope
+  await as("authenticated", S, () => db.query(`update public.payment_links set title='Renombrado' where id='${second}'`));
+  await setStatus(S, second, "activo");                         // activo → activo: no cambia el conteo
+  await setStatus(S, second, "archivado");
+  await setStatus(S, first, "activo");                          // con el cupo libre vuelve a caber
+  await setStatus(S, first, "archivado");
+  console.log("  ✓ pausar/archivar siempre; reactivar solo si cabe; editar y activo→activo no se bloquean");
+
+  // Duplicar = insertar otro activo: bloqueado si no cabe. Cupo 0 bloquea hasta el primero.
+  await svc(`update public.profiles set max_active_links = 0 where id='${S}'`);
+  await limitErr(ins(S, "Con cupo cero"));
+  // Bajar el tope por debajo del uso no rompe lo que ya está activo (solo frena las altas nuevas).
+  await svc(`update public.profiles set max_active_links = 2 where id='${R}'`);
+  await as("authenticated", R, () => db.query(`update public.payment_links set title='Sigue editable' where user_id='${R}'`));
+  await limitErr(ins(R, "Cuarto"));
+  console.log("  ✓ duplicar/insertar bloqueado sin cupo; bajar el tope no rompe lo ya activo");
+
+  // service_role no se ve afectado por el tope.
+  await svc(`insert into public.payment_links (user_id,title,amount_cop,frequency) values ('${S}','Del servidor',5000,'mensual')`);
+  await svc(`insert into public.payment_links (user_id,title,amount_cop,frequency) values ('${S}','Del servidor 2',5000,'mensual')`);
+  assert.equal((await svc(`select count(*)::int n from public.payment_links where user_id='${S}' and status='activo'`)).rows[0].n, 2, "service_role supera el tope sin error");
+  console.log("  ✓ service_role no se ve afectado por el tope");
+
+  // Aislamiento: el tope de uno no toca a otro comercio.
+  await ins(B, "B no tiene tope");
+  const trg = (await db.query(`select tgname from pg_trigger where tgrelid='public.payment_links'::regclass and tgname='payment_links_enforce_limit'`)).rows;
+  assert.equal(trg.length, 1);
+  console.log("  ✓ el tope es por comercio; trigger presente");
+}
+
+// La migración de endurecimiento se puede volver a ejecutar sin perder datos.
+await db.exec(fs.readFileSync(dir + HARD, "utf8"));
+assert.equal((await svc(`select count(*)::int n from public.rate_limits where key='k_exact'`)).rows[0].n, 1);
+assert.equal((await svc(`select count(*)::int n from public.payment_links where title='Del servidor'`)).rows[0].n, 1);
+console.log("  ✓ migración MP-07 parte 1 re-ejecutable");
+
 console.log("\nSQL: TODO OK");

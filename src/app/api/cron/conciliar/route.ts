@@ -19,7 +19,8 @@ function authorized(header: string | null): boolean {
 
 export async function GET(request: Request) {
   if (!authorized(request.headers.get("authorization"))) return new Response("No autorizado", { status: 401 });
-  if (!getSupabaseAdmin()) return Response.json({ ok: false, motivo: "sin_base_de_datos" }, { status: 503 });
+  const admin = getSupabaseAdmin();
+  if (!admin) return Response.json({ ok: false, motivo: "sin_base_de_datos" }, { status: 503 });
   try {
     const requestOrigin = new URL(request.url).origin;
     const summary = await reconcile({
@@ -28,6 +29,8 @@ export async function GET(request: Request) {
     });
     // B-26: reintenta correos de confirmación pendientes (máx. 20 por corrida; nunca lanza).
     const correos = await sweepPendingConfirmations({ limit: 20, requestOrigin });
+    // B-27 (b): limpieza de los contadores de intentos vencidos. Best-effort: si falla (p. ej. migración sin aplicar) no afecta nada.
+    await admin.rpc("lotus_rate_purge").then(() => undefined, () => undefined);
     return Response.json({ ok: true, ...summary, correosRevisados: correos });
   } catch {
     return Response.json({ ok: false, motivo: "error_interno" }, { status: 500 });

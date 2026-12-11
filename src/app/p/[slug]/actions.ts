@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { parseCardCheckout, parseCheckout, type PayerFieldErrors } from "@/lib/checkout/payer";
 import { subscribeToLink } from "@/lib/checkout/subscribe";
 import { isWellFormedSlug } from "@/lib/links/public";
+import { guardRate, RATE_LIMIT_MESSAGE } from "@/lib/security/guard";
 
 export interface CheckoutState {
   error?: string;
@@ -22,6 +23,10 @@ export async function subscribeAction(slug: string, _prev: CheckoutState, form: 
 
   const parsed = parseCheckout(form);
   if (!parsed.ok) return { values, fieldErrors: parsed.errors };
+
+  // B-27 (b): por IP y por link, antes de tocar la base de cobros o la pasarela.
+  const rate = await guardRate("checkout", { link: slug });
+  if (!rate.allowed) return { values, error: RATE_LIMIT_MESSAGE };
 
   const result = await subscribeToLink(slug, parsed.value);
   if (!result.ok) return { values, error: result.error };
@@ -53,6 +58,10 @@ export async function subscribeWithCardAction(slug: string, payload: unknown): P
     cardToken: str(p.cardToken, 200), attemptKey: str(p.attemptKey, 64),
   });
   if (!parsed.ok) return { status: "error", error: "Revisa los datos marcados y vuelve a intentarlo.", fieldErrors: parsed.errors, retry: "same" };
+
+  // B-27 (b): por IP y por link. Frena las pruebas masivas de tarjetas antes de llamar a la pasarela.
+  const rate = await guardRate("checkout", { link: slug });
+  if (!rate.allowed) return { status: "error", error: RATE_LIMIT_MESSAGE, retry: "same" };
 
   const result = await subscribeToLink(slug, parsed.value);
   if (!result.ok) return { status: result.retry === "new" ? "rejected" : "error", error: result.error, retry: result.retry ?? "same" };
