@@ -604,7 +604,7 @@ await denied("anon", null, `select * from public.lotus_plan_usage('${P}')`, "ano
 console.log("  ✓ lotus_plan_usage: definiciones de activo, mes de Bogotá (bordes y cambio de mes), aislamiento y privilegios");
 
 // La migración se puede volver a ejecutar sin perder datos.
-await db.exec(fs.readFileSync(dir + "20261211130000_plan_limits.sql", "utf8"));
+await db.exec(fs.readFileSync(dir + "20261211122348_plan_limits.sql", "utf8"));
 assert.equal((await svc(`select count(*)::int n from public.plan_interest where user_id='${P}'`)).rows[0].n, 2);
 assert.equal((await svc(`select plan_simulated from public.profiles where id='${P}'`)).rows[0].plan_simulated, "pro");
 console.log("  ✓ migración MP-06 re-ejecutable");
