@@ -15,7 +15,7 @@ import { parseExternalReference } from "../checkout/attempt.ts";
 import { isFrequency, nextChargeAfter } from "../links/model.ts";
 import { chargeBreakdown, lotusFeePerCharge } from "./billing.ts";
 import { MpHttpError, sumCharges } from "./mercadopago.ts";
-import type { MercadoPagoReader, MpPaymentDetail } from "./mercadopago.ts";
+import { mpSandboxFromEnv, paymentSettlement, type MercadoPagoReader, type MpPaymentDetail } from "./mercadopago.ts";
 import { verifyMercadoPagoSignature } from "./mp-signature.ts";
 
 export const PROVIDER = "mercadopago";
@@ -77,6 +77,8 @@ export interface EventStore {
     feeCop: number; withholdingCop: number; paidAt: string | null; nextChargeAt: string | null;
   }): Promise<{ chargeId: string; created: boolean }>;
   syncState(subscriptionId: string, state: SyncState, nextChargeAt: string | null): Promise<boolean>;
+  /** MP-05: neto informado, fecha de disponibilidad y marca de prueba de un cobro ya registrado. Idempotente. */
+  setChargeDetails(a: { providerRef: string; mpNetCop: number | null; releaseAt: string | null; sandbox: boolean }): Promise<void>;
 }
 
 export interface Deps {
@@ -84,6 +86,8 @@ export interface Deps {
   reader: MercadoPagoReader;
   now?: () => Date;
   graceMs?: number;
+  /** true = sandbox de Mercado Pago. Por defecto sale de `MP_SANDBOX`. */
+  sandbox?: () => boolean;
 }
 
 const nowOf = (d: Deps) => (d.now ?? (() => new Date()))();
@@ -274,6 +278,14 @@ export async function applyPayment(paymentId: string, deps: Deps, ctx: Ctx): Pro
     if (m.includes("installment_out_of_range")) return { status: "rechazado", reason: "cuota_fuera_de_rango", ...base };
     if (m.includes("invalid_fee") || m.includes("invalid_withholding")) return { status: "rechazado", reason: "cifras_invalidas", ...base };
     throw e;
+  }
+  // MP-05: neto informado y fecha de disponibilidad. Complementario: un fallo aquí no puede dejar el aviso en
+  // error (el cobro ya está registrado); se repite en el siguiente aviso o conciliación del mismo pago.
+  if (status === "aprobada") {
+    const settle = paymentSettlement(payment, amount);
+    await deps.store.setChargeDetails({
+      providerRef: String(payment.id ?? paymentId), ...settle, sandbox: (deps.sandbox ?? mpSandboxFromEnv)(),
+    }).catch(() => undefined);
   }
   // La primera cuota aprobada de una alta pendiente la activa.
   if (res.created && status === "aprobada" && sub.status === "pendiente") {

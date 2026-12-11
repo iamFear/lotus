@@ -30,5 +30,5 @@ assert.equal(g.find((b) => b.total > 0)?.key, "2026-12-04");
 // Neto negativo se conserva
 assert.equal(summarize([{ ...mk("2026-12-04T10:00:00Z"), type: "enviada", amount: 500 }, mk("2026-12-04T10:00:00Z")]).net, -400);
 // Vacío
-assert.deepEqual(summarize([]), { inflow: 0, outflow: 0, net: 0, count: 0, approval: 0, ticket: 0 });
+assert.deepEqual(summarize([]), { inflow: 0, outflow: 0, fees: 0, withholdings: 0, reversed: 0, net: 0, count: 0, approval: 0, ticket: 0 });
 console.log("métricas OK");

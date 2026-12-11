@@ -1,6 +1,7 @@
 export type TxMethod = "Tarjeta" | "PSE" | "Nequi" | "Bre-B" | "Link";
 export type TxStatus = "aprobada" | "pendiente" | "fallida" | "reembolso";
 export type TxType = "recibida" | "enviada";
+export type TxKind = "cobro" | "reembolso" | "contracargo";
 
 export interface DemoUser {
   id: string;
@@ -22,6 +23,18 @@ export interface Transaction {
   description: string;
   /** Origen del movimiento (solo cuentas reales): 'mock' = cobro del proveedor de prueba. */
   source?: "demo" | "mock" | "provider";
+  /** 'cobro' (o ausente) | 'reembolso' | 'contracargo': estos dos restan y se ligan al cobro por `parentId` (B-25). */
+  kind?: TxKind;
+  parentId?: string;
+  /** Solo cobros de cuentas reales (B-25): comisión de la pasarela con IVA incluido y retenciones, en COP. */
+  fee?: number;
+  withholding?: number;
+  /** Neto que informa la pasarela (solo para conciliar). null = no lo informó. */
+  mpNet?: number | null;
+  /** Fecha en que el dinero queda disponible (ISO). null = la pasarela aún no la informó. */
+  releaseAt?: string | null;
+  /** true = cobro de prueba (sandbox de Mercado Pago o proveedor de simulación). */
+  sandbox?: boolean;
 }
 
 export type RangeKey = "dia" | "semana" | "mes" | "anio";

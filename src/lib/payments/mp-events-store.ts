@@ -93,6 +93,14 @@ export function createSupabaseEventStore(getAdmin: () => SupabaseClient | null):
       return { chargeId: row.out_charge_id as string, created: Boolean(row.created) };
     },
 
+    async setChargeDetails(a) {
+      const { error } = await db().rpc("lotus_set_charge_details", {
+        p_provider: PROVIDER, p_provider_ref: a.providerRef, p_mp_net_cop: a.mpNetCop,
+        p_money_release_at: a.releaseAt, p_sandbox: a.sandbox,
+      });
+      if (error) fail("setChargeDetails", error);
+    },
+
     async syncState(subscriptionId, state, nextChargeAt) {
       const { data, error } = await db().rpc("lotus_sync_subscription_state", {
         p_subscription_id: subscriptionId, p_state: state, p_next_charge_at: nextChargeAt,

@@ -136,7 +136,7 @@ export function LinkForm({ merchantName }: { merchantName: string }) {
           {validAmount ? (
             <dl className="mt-3 space-y-1.5 text-sm">
               <div className="flex justify-between"><dt className="text-slate-700">Cobro al cliente</dt><dd className="whitespace-nowrap font-semibold">{cop(amountCop)}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-700">Comisión Mercado Pago (estimada, con IVA)</dt><dd className="whitespace-nowrap font-semibold">− {cop(gatewayFee)}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-700">Comisión estimada de Mercado Pago (con IVA)</dt><dd className="whitespace-nowrap font-semibold">− {cop(gatewayFee)}</dd></div>
               <div className="flex justify-between"><dt className="text-slate-700">Lotus</dt><dd className="whitespace-nowrap font-semibold">{ACTIVE_BILLING_MODEL === "plan" ? "$0 · gratis en la beta" : `− ${cop(lotusFee)}`}</dd></div>
               <div className="flex justify-between border-t border-slate-100 pt-1.5"><dt className="font-bold">Recibes por cuota</dt><dd className="whitespace-nowrap font-extrabold text-[#5B21B6]">{cop(net)}</dd></div>
               {fixed && validInstallments && (

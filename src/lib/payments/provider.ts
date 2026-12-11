@@ -46,6 +46,10 @@ export type StartSubscriptionResult =
       feeCop?: number;
       /** Retenciones reales (en la fuente, ICA…) si la pasarela las informó. */
       withholdingCop?: number;
+      /** Neto que informó la pasarela (solo para conciliar). */
+      mpNetCop?: number;
+      /** Fecha (ISO) en que el dinero queda disponible, si la pasarela la informó. */
+      releaseAt?: string;
     }
   | {
       /** La suscripción quedó autorizada pero el primer pago aún no se pudo confirmar (se concilia después). */

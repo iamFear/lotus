@@ -377,4 +377,58 @@ assert.equal((await svc(`select status from public.subscriptions where id='${sub
 await assert.rejects(svc(`select public.lotus_sync_subscription_state('${sub5}','raro')`), /invalid_state/);
 console.log("  ✓ lotus_sync_subscription_state: activa, pausa, cancelada y terminada sin resucitar");
 
+// ---------- MP-05 · neto explicado (B-25) ----------
+const chId = r1.out_charge_id;
+await denied("authenticated", C, `select public.lotus_set_charge_details('mercadopago','pay_1',1,now(),true)`, "cliente no ejecuta lotus_set_charge_details");
+await denied("authenticated", C, `select * from public.lotus_record_reversal(gen_random_uuid(),'reembolso',1)`, "cliente no ejecuta lotus_record_reversal");
+let cd = (await svc(`select mp_net_cop, money_release_at, sandbox from public.charges where id='${chId}'`)).rows[0];
+assert.equal(cd.mp_net_cop, null); assert.equal(cd.money_release_at, null); assert.equal(cd.sandbox, false);
+assert.equal((await svc(`select public.lotus_set_charge_details('mercadopago','pay_1',18000,'2026-12-23T15:00:00Z',true) as r`)).rows[0].r, true);
+cd = (await svc(`select mp_net_cop, money_release_at, sandbox from public.charges where id='${chId}'`)).rows[0];
+assert.equal(Number(cd.mp_net_cop), 18000); assert.equal(cd.money_release_at.toISOString(), "2026-12-23T15:00:00.000Z"); assert.equal(cd.sandbox, true);
+assert.equal((await svc(`select public.lotus_set_charge_details('mercadopago','pay_1',null,null,null) as r`)).rows[0].r, true);
+cd = (await svc(`select mp_net_cop, sandbox from public.charges where id='${chId}'`)).rows[0];
+assert.equal(Number(cd.mp_net_cop), 18000, "un dato nulo no borra el guardado"); assert.equal(cd.sandbox, true);
+assert.equal((await svc(`select public.lotus_set_charge_details('mercadopago','no_existe',1,null,null) as r`)).rows[0].r, false);
+assert.equal((await svc(`select public.lotus_set_charge_details('mercadopago','pay_2f',1,null,null) as r`)).rows[0].r, false, "un cobro fallido no lleva detalle");
+await assert.rejects(svc(`select public.lotus_set_charge_details('mercadopago','pay_1',20001,null,null)`), /charges_mp_net_range/);
+await assert.rejects(svc(`select public.lotus_set_charge_details('mercadopago','',1,null,null)`), /provider_ref_required/);
+const ownCh = (await as("authenticated", C, () => db.query(`select fee_cop, withholding_cop, mp_net_cop, money_release_at, sandbox from public.charges where id='${chId}'`))).rows;
+assert.equal(ownCh.length, 1, "el comercio lee el desglose de su cobro");
+assert.equal((await as("authenticated", B, () => db.query(`select 1 from public.charges where id='${chId}'`))).rows.length, 0, "otro comercio no lo ve");
+console.log("  ✓ lotus_set_charge_details: idempotente, un nulo no borra, neto ≤ monto, solo cobros aprobados, solo servidor");
+
+const parentTx = (await svc(`select id from public.transactions where charge_id='${chId}'`)).rows[0].id;
+const rev = (kind, amount, ref = null) => svc(`select * from public.lotus_record_reversal('${parentTx}','${kind}',${amount},'2026-12-08T15:00:00Z',${ref ? `'${ref}'` : "null"})`);
+const rv1 = (await rev("reembolso", 5000, "rf_1")).rows[0];
+assert.equal(rv1.created, true);
+const rvRow = (await svc(`select * from public.transactions where id='${rv1.out_tx_id}'`)).rows[0];
+assert.equal(rvRow.kind, "reembolso"); assert.equal(rvRow.parent_id, parentTx); assert.equal(rvRow.status, "reembolso");
+assert.equal(rvRow.direction, "enviada"); assert.equal(Number(rvRow.amount_cop), 5000); assert.equal(rvRow.charge_id, null);
+assert.match(rvRow.description, /^Reembolso · /); assert.equal(rvRow.user_id, C);
+const rv1b = (await rev("reembolso", 5000, "rf_1")).rows[0];
+assert.equal(rv1b.created, false); assert.equal(rv1b.out_tx_id, rv1.out_tx_id, "misma referencia: idempotente");
+assert.equal((await rev("reembolso", 15000, "rf_2")).rows[0].created, true);
+await assert.rejects(rev("contracargo", 1, "cb_x"), /reversal_exceeds_charge/);
+await assert.rejects(rev("reembolso", 1), /reversal_exceeds_charge/);
+assert.equal((await svc(`select count(*)::int n from public.transactions where parent_id='${parentTx}'`)).rows[0].n, 2);
+await assert.rejects(rev("cobro", 1), /invalid_reversal_kind/);
+await assert.rejects(rev("reembolso", 0), /invalid_reversal_amount/);
+await assert.rejects(svc(`select * from public.lotus_record_reversal('${rvRow.id}','reembolso',1)`), /parent_not_reversible/);
+await assert.rejects(svc(`select * from public.lotus_record_reversal(gen_random_uuid(),'reembolso',1)`), /parent_not_found/);
+await assert.rejects(svc(`insert into public.transactions (user_id,occurred_at,amount_cop,method,status,direction,kind) values ('${C}',now(),1,'Link','reembolso','enviada','reembolso')`), /transactions_parent_check/);
+await assert.rejects(svc(`update public.transactions set kind='raro' where id='${rvRow.id}'`), /transactions_kind_check/);
+assert.equal((await as("authenticated", C, () => db.query(`select id from public.transactions where parent_id='${parentTx}'`))).rows.length, 2, "el comercio ve sus reversos");
+assert.equal((await as("authenticated", B, () => db.query(`select id from public.transactions where parent_id='${parentTx}'`))).rows.length, 0, "otro comercio no");
+// Un contracargo sobre un cobro sin reversos previos.
+const tx2 = (await svc(`select t.id from public.transactions t where t.user_id='${C}' and t.charge_id is not null and t.id <> '${parentTx}' limit 1`)).rows[0].id;
+const cbk = (await svc(`select * from public.lotus_record_reversal('${tx2}','contracargo',20000,null,'cb_1')`)).rows[0];
+assert.equal(cbk.created, true);
+assert.equal((await svc(`select kind from public.transactions where id='${cbk.out_tx_id}'`)).rows[0].kind, "contracargo");
+console.log("  ✓ lotus_record_reversal: parcial, total, contracargo, idempotente, nunca supera el cobro, solo servidor");
+
+// Migración idempotente: volver a correrla no rompe nada ni duplica columnas.
+await db.exec(fs.readFileSync(dir + "20261210230000_net_explained.sql", "utf8"));
+console.log("  ✓ migración MP-05 re-ejecutable");
+
 console.log("\nSQL: TODO OK");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { autoRecurring, bogotaIso, clampReason, createMercadoPagoProvider, sumCharges, webhookUrlFromSite } from "../../src/lib/payments/mercadopago.ts";
+import { autoRecurring, bogotaIso, clampReason, createMercadoPagoProvider, paymentSettlement, sumCharges, webhookUrlFromSite } from "../../src/lib/payments/mercadopago.ts";
 import { getPaymentProvider, providerManagesSchedule } from "../../src/lib/payments/index.ts";
 import { mockProvider } from "../../src/lib/payments/mock.ts";
 import type { StartSubscriptionInput } from "../../src/lib/payments/provider.ts";
@@ -157,6 +157,23 @@ test("aprobado sin charges_details: no inventa cifras (el servicio usa su estima
   const { provider } = make([created(), apEmpty, { status: 200, json: { results: [{ id: 5, status: "approved" }] } }]);
   assert.deepEqual(await provider.startSubscription(input()), { status: "approved", providerRef: "pre_1", chargeRef: "5" });
   assert.equal(sumCharges({ charges_details: [] }), null);
+});
+
+test("MP-05: el primer pago trae neto informado y fecha de disponibilidad si vienen coherentes", async () => {
+  const withSettlement = payment({ money_release_date: "2026-12-23T10:00:00.000-05:00", transaction_details: { net_received_amount: 46_590 } });
+  const { provider } = make([created(), apEmpty, withSettlement]);
+  assert.deepEqual(await provider.startSubscription(input()), {
+    status: "approved", providerRef: "pre_1", chargeRef: "987", feeCop: 2_910, withholdingCop: 500,
+    mpNetCop: 46_590, releaseAt: "2026-12-23T15:00:00.000Z",
+  });
+});
+
+test("MP-05: paymentSettlement nunca inventa ni lanza (neto fuera de rango, fecha inválida, campos ausentes)", () => {
+  assert.deepEqual(paymentSettlement({}, 50_000), { mpNetCop: null, releaseAt: null });
+  assert.deepEqual(paymentSettlement({ transaction_details: { net_received_amount: 50_001 }, money_release_date: "x" }, 50_000), { mpNetCop: null, releaseAt: null });
+  assert.deepEqual(paymentSettlement({ transaction_details: { net_received_amount: -1 } }, 50_000), { mpNetCop: null, releaseAt: null });
+  assert.deepEqual(paymentSettlement({ transaction_details: { net_received_amount: 0 }, money_release_date: null }, 50_000), { mpNetCop: 0, releaseAt: null });
+  assert.deepEqual(paymentSettlement({ transaction_details: { net_received_amount: 46_590.4 } }, 50_000).mpNetCop, 46_590, "redondea al peso");
 });
 
 test("pending cuando el primer pago no aparece tras reintentar (nunca lanza: la suscripción ya existe)", async () => {
