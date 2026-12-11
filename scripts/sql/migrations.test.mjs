@@ -499,7 +499,7 @@ await denied("anon", null, `select public.lotus_finish_confirmation_email('${m8}
 await denied("authenticated", C, `update public.subscriptions set confirmation_sent_at = now() where id='${m8}'`, "comercio no edita confirmation_sent_at");
 
 // La migración se puede volver a ejecutar sin marcar como enviadas las suscripciones pendientes de correo.
-await db.exec(fs.readFileSync(dir + "20261211120000_confirmation_email.sql", "utf8"));
+await db.exec(fs.readFileSync(dir + "20261211115036_confirmation_email.sql", "utf8"));
 assert.equal((await mailRow(m8)).confirmation_sent_at, null, "re-ejecutar no marca como enviado");
 console.log("  ✓ correo de confirmación: reclamo atómico, un solo envío, reintento con tope, reclamo vencido, solo servidor");
 
