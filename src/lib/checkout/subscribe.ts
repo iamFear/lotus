@@ -2,7 +2,9 @@ import "server-only";
 import { after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { getPaymentProvider } from "@/lib/payments";
-import { chargeBreakdown, lotusFeePerCharge } from "@/lib/payments/billing";
+import { chargeBreakdown, getPlan } from "@/lib/payments/billing";
+import { countLiveSubscribers, loadMerchantPlan } from "@/lib/plan/server";
+import { decideNewSubscriber, SUBSCRIBER_LIMIT_MESSAGE } from "@/lib/plan/limits";
 import { hashManageToken, newManageToken } from "@/lib/payments/tokens";
 import { payoutAccountRequired } from "@/lib/payouts/admin";
 import { isFrequency, nextChargeAfter } from "@/lib/links/model";
@@ -93,6 +95,18 @@ export async function subscribeToLink(slug: string, input: CheckoutInput): Promi
   if (dupErr) return { ok: false, error: GENERIC, retry: "same" };
   if (dup && dup.length > 0) return { ok: false, error: "Ya tienes una suscripción activa a este link con ese correo.", retry: "new" };
 
+  // B-23: límite de suscriptores del plan del comercio. Va ANTES de llamar a la pasarela para no cobrar algo que
+  // luego se rechazaría. Solo frena altas nuevas: las repeticiones del mismo envío ya volvieron arriba, y los
+  // cobros de suscripciones existentes (webhook, conciliación, cuotas programadas) nunca pasan por aquí.
+  // Al pagador solo se le dice que el link no recibe altas por ahora: no se revela el plan ni el límite.
+  // Riesgo residual: dos altas simultáneas pueden leer el mismo conteo y pasarse del tope por 1-2 (ver docs).
+  const plan = await loadMerchantPlan(admin, link.user_id);
+  if (getPlan(plan.planId).maxActiveSubscribers !== null) {
+    const live = await countLiveSubscribers(admin, link.user_id);
+    if (live === null) return { ok: false, error: GENERIC, retry: "same" };
+    if (!decideNewSubscriber(plan.planId, live).allowed) return { ok: false, error: SUBSCRIBER_LIMIT_MESSAGE, retry: "same" };
+  }
+
   let started;
   try {
     started = await provider.startSubscription({
@@ -117,11 +131,14 @@ export async function subscribeToLink(slug: string, input: CheckoutInput): Promi
   const terms = { frequency: link.frequency, installments: link.installments };
 
   // Cifras reales de la pasarela si son coherentes; si no, la estimación y retención 0.
-  const estimate = chargeBreakdown(amountCop).totalFeeCop;
+  // Comisión de Lotus del plan REAL del comercio (`plan` de arriba puede ser el simulado por un administrador).
+  const breakdown = chargeBreakdown(amountCop);
+  const lotusFeeCop = breakdown.lotusFeeCop;
+  const estimate = breakdown.totalFeeCop; // MP estimada + Lotus
   let feeCop = estimate;
   let withholdingCop = 0;
   if (first && first.feeCop !== undefined && first.withholdingCop !== undefined) {
-    const real = first.feeCop + lotusFeePerCharge(amountCop);
+    const real = first.feeCop + lotusFeeCop;
     if (Number.isSafeInteger(real) && real >= 0 && first.withholdingCop >= 0 && real + first.withholdingCop < amountCop) {
       feeCop = real;
       withholdingCop = first.withholdingCop;
@@ -178,6 +195,12 @@ export async function subscribeToLink(slug: string, input: CheckoutInput): Promi
       p_money_release_at: first.releaseAt ?? null,
       p_sandbox: provider.sandbox,
     }).then(() => undefined, () => undefined);
+    // La comisión de Lotus (ya incluida en fee_cop) se guarda aparte para mostrarla como línea propia. Con 0 no se llama.
+    if (lotusFeeCop > 0) {
+      await admin.rpc("lotus_set_charge_lotus_fee", {
+        p_provider: provider.id, p_provider_ref: first.chargeRef, p_lotus_fee_cop: lotusFeeCop,
+      }).then(() => undefined, () => undefined);
+    }
 
     // B-26: correo de confirmación de la primera cuota, DESPUÉS de responder (after) y sin poder afectar el resultado.
     // Un reintento, otro aviso o la conciliación no envían un segundo correo: el reclamo atómico vive en la base.

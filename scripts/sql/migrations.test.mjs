@@ -498,9 +498,115 @@ await denied("authenticated", C, `select public.lotus_finish_confirmation_email(
 await denied("anon", null, `select public.lotus_finish_confirmation_email('${m8}', true)`, "anon no ejecuta lotus_finish_confirmation_email");
 await denied("authenticated", C, `update public.subscriptions set confirmation_sent_at = now() where id='${m8}'`, "comercio no edita confirmation_sent_at");
 
+// Comisión de Lotus del plan (B-23/B-25): columna aparte, incluida en fee_cop, solo servidor.
+await denied("authenticated", C, `select public.lotus_set_charge_lotus_fee('mercadopago','pay_1',1)`, "cliente no ejecuta lotus_set_charge_lotus_fee");
+const feeOf = async () => (await svc(`select fee_cop, lotus_fee_cop from public.charges where id='${chId}'`)).rows[0];
+const before = await feeOf();
+assert.equal(Number(before.lotus_fee_cop), 0, "por defecto 0");
+assert.equal((await svc(`select public.lotus_set_charge_lotus_fee('mercadopago','pay_1',1) as r`)).rows[0].r, true);
+assert.equal(Number((await feeOf()).lotus_fee_cop), 1);
+assert.equal((await svc(`select public.lotus_set_charge_lotus_fee('mercadopago','pay_1',1) as r`)).rows[0].r, true, "idempotente");
+assert.equal(Number((await feeOf()).fee_cop), Number(before.fee_cop), "no toca la comisión total");
+assert.equal((await svc(`select public.lotus_set_charge_lotus_fee('mercadopago','no_existe',1) as r`)).rows[0].r, false);
+assert.equal((await svc(`select public.lotus_set_charge_lotus_fee('mercadopago','pay_2f',1) as r`)).rows[0].r, false, "un cobro fallido no lleva comisión de Lotus");
+await assert.rejects(svc(`select public.lotus_set_charge_lotus_fee('mercadopago','pay_1',${Number(before.fee_cop) + 1})`), /charges_lotus_fee_range/);
+await assert.rejects(svc(`select public.lotus_set_charge_lotus_fee('mercadopago','pay_1',-1)`), /invalid_fee/);
+await assert.rejects(svc(`select public.lotus_set_charge_lotus_fee('mercadopago','',1)`), /provider_ref_required/);
+await svc(`select public.lotus_set_charge_lotus_fee('mercadopago','pay_1',0)`);
+console.log("  ✓ lotus_set_charge_lotus_fee: idempotente, ≤ comisión total, solo cobros aprobados, solo servidor");
+
 // La migración se puede volver a ejecutar sin marcar como enviadas las suscripciones pendientes de correo.
 await db.exec(fs.readFileSync(dir + "20261211115036_confirmation_email.sql", "utf8"));
 assert.equal((await mailRow(m8)).confirmation_sent_at, null, "re-ejecutar no marca como enviado");
 console.log("  ✓ correo de confirmación: reclamo atómico, un solo envío, reintento con tope, reclamo vencido, solo servidor");
+
+// ---------- MP-06 · planes y límites (B-23) ----------
+const P = await mk("p@x.co", "Plan"), Q = await mk("q@x.co", "Otro");
+const NOW = "2026-12-15T12:00:00Z"; // mediodía UTC = 07:00 en Bogotá
+
+// Columna plan_simulated: nadie del lado del cliente la escribe; solo el servidor.
+assert.equal((await svc(`select plan_simulated from public.profiles where id='${P}'`)).rows[0].plan_simulated, null);
+await denied("authenticated", P, `update public.profiles set plan_simulated='gratis' where id='${P}'`, "comercio no escribe plan_simulated (ni el suyo)");
+await denied("anon", null, `update public.profiles set plan_simulated='gratis' where id='${P}'`, "anon no escribe plan_simulated");
+await as("authenticated", P, () => db.query(`update public.profiles set first_name='Nuevo' where id='${P}'`));
+console.log("  ✓ el comercio sigue editando sus datos permitidos (nombre) pero no plan_simulated");
+await svc(`update public.profiles set plan_simulated='gratis' where id='${P}'`);
+assert.equal((await as("authenticated", P, () => db.query(`select plan_simulated from public.profiles`))).rows[0].plan_simulated, "gratis");
+assert.equal((await as("authenticated", Q, () => db.query(`select plan_simulated from public.profiles where id='${P}'`))).rows.length, 0, "otro no lee mi perfil");
+for (const bad of ["a_medida", "Pro", ""]) {
+  await assert.rejects(svc(`update public.profiles set plan_simulated='${bad}' where id='${P}'`), /profiles_plan_simulated_check/);
+}
+await svc(`update public.profiles set plan_simulated=null where id='${P}'`);
+await svc(`update public.profiles set plan_simulated='pro' where id='${P}'`);
+console.log("  ✓ plan_simulated: solo gratis/premium/pro (o nulo), solo servidor");
+
+// plan_interest: constraints, RLS e idempotencia.
+const ins = (u, plan) => `insert into public.plan_interest (user_id, plan) values ('${u}','${plan}')`;
+await as("authenticated", P, () => db.query(ins(P, "premium")));
+await assert.rejects(as("authenticated", P, () => db.query(ins(P, "premium"))), /plan_interest_one_per_plan|duplicate key/);
+await as("authenticated", P, () => db.query(ins(P, "premium") + " on conflict (user_id, plan) do nothing"));
+assert.equal((await svc(`select count(*)::int n from public.plan_interest where user_id='${P}'`)).rows[0].n, 1, "pulsar dos veces no duplica");
+for (const bad of ["gratis", "a_medida", "Pro"]) {
+  await assert.rejects(as("authenticated", P, () => db.query(ins(P, bad))), /plan_interest_plan|violates check/);
+}
+await as("authenticated", P, () => db.query(ins(P, "pro")));
+assert.equal((await as("authenticated", P, () => db.query(`select * from public.plan_interest`))).rows.length, 2);
+assert.equal((await as("authenticated", Q, () => db.query(`select * from public.plan_interest`))).rows.length, 0, "otro comercio no ve mi interés");
+await denied("authenticated", Q, ins(P, "premium") + " on conflict (user_id, plan) do nothing", "otro no escribe interés a nombre de P");
+await denied("authenticated", Q, ins(P, "pro"), "otro no inserta interés de P");
+await denied("authenticated", P, `update public.plan_interest set plan='pro' where user_id='${P}'`, "el comercio no edita su interés");
+await denied("authenticated", P, `delete from public.plan_interest where user_id='${P}'`, "el comercio no borra su interés");
+await denied("anon", null, `select * from public.plan_interest`, "anon no lee plan_interest");
+await denied("anon", null, ins(P, "pro"), "anon no inserta plan_interest");
+console.log("  ✓ plan_interest: checks, una fila por plan, idempotente, RLS (solo las suyas), sin update ni delete");
+
+// Uso del mes: links activos, suscriptores vivos y monto cobrado del mes calendario de Bogotá.
+const mkLink = async (title, status = "activo") => {
+  const id = (await as("authenticated", P, () => db.query(
+    `insert into public.payment_links (user_id,title,amount_cop,frequency,installments) values ('${P}','${title}',20000,'mensual',6) returning id`))).rows[0].id;
+  if (status !== "activo") await as("authenticated", P, () => db.query(`update public.payment_links set status='${status}' where id='${id}'`));
+  return id;
+};
+const lA = await mkLink("Activo 1"), lB = await mkLink("Activo 2");
+await mkLink("Pausado", "pausado"); await mkLink("Archivado", "archivado");
+const usage = async (as_, uid, target, now = NOW) => (await as(as_, uid, () => db.query(`select * from public.lotus_plan_usage('${target}', '${now}')`))).rows[0];
+let u0 = await usage("service_role", null, Q);
+assert.deepEqual([u0.active_links, u0.active_subscribers, u0.month_collected_cop].map(Number), [0, 0, 0], "sin datos todo es 0");
+assert.equal(Number((await usage("authenticated", P, P)).active_links), 2, "solo los links 'activo' cuentan (pausado y archivado no)");
+
+const startP = async (n, link, pending = false) => (await svc(
+  `select public.lotus_start_subscription('${link}','Pagador ${n}','pag${n}@c.co',null,'mercadopago','mp_pre_p${n}','${("p" + n).padEnd(64, "a").replace(/[^0-9a-f]/g, "a")}',now(),900,now() + interval '1 month',${pending ? "null" : `'pay_p${n}'`},null,300,${pending}) as id`)).rows[0].id;
+const sp = [];
+for (let i = 1; i <= 4; i++) sp.push(await startP(i, lA));
+await startP(5, lB, true); // pendiente de primer pago: ocupa cupo
+const spCanc = await startP(6, lB);
+await svc(`select public.lotus_cancel_subscription('${spCanc}')`);
+await svc(`update public.charges set paid_at='2026-10-10T15:00:00Z' where subscription_id='${spCanc}'`); // otro mes: no cuenta
+// Fechas de pago en los bordes del mes de diciembre de 2026 en Bogotá (UTC−5).
+const paidAt = ["2026-12-01T04:59:59Z", "2026-12-01T05:00:00Z", "2027-01-01T04:59:59Z", "2027-01-01T05:00:00Z"];
+for (let i = 0; i < 4; i++) await svc(`update public.charges set paid_at='${paidAt[i]}' where subscription_id='${sp[i]}' and status='aprobada'`);
+await svc(`select public.lotus_apply_charge('${sp[1]}',2,now(),0,'fallida',null,null)`); // una fallida no suma
+await svc(`update public.charges set paid_at='${paidAt[1]}' where subscription_id='${sp[1]}' and status='fallida'`);
+const u1 = await usage("authenticated", P, P);
+assert.equal(Number(u1.active_links), 2);
+assert.equal(Number(u1.active_subscribers), 5, "4 activas + 1 pendiente; la cancelada no cuenta");
+assert.equal(Number(u1.month_collected_cop), 40000, "solo las aprobadas del 1 dic 00:00 al 31 dic 23:59:59 (Bogotá): 2 × $20.000");
+// Cambio de mes (Bogotá): el 1 de enero a las 00:30 en Bogotá (05:30Z) ya es otro mes aunque en UTC sea el mismo día.
+const jan = await usage("service_role", null, P, "2027-01-01T05:30:00Z");
+assert.equal(Number(jan.month_collected_cop), 20000, "enero: solo el cobro del 1 de enero 00:00 Bogotá");
+const dec31 = await usage("service_role", null, P, "2027-01-01T04:30:00Z"); // 23:30 del 31 dic en Bogotá, pero ya 1 ene en UTC
+assert.equal(Number(dec31.month_collected_cop), 40000, "23:30 del 31 dic en Bogotá sigue siendo diciembre");
+// Aislamiento y privilegios.
+await denied("authenticated", Q, `select * from public.lotus_plan_usage('${P}')`, "otro comercio no pide el uso de P");
+const uQ = await usage("authenticated", Q, Q);
+assert.deepEqual([uQ.active_links, uQ.active_subscribers, uQ.month_collected_cop].map(Number), [0, 0, 0]);
+await denied("anon", null, `select * from public.lotus_plan_usage('${P}')`, "anon no ejecuta lotus_plan_usage");
+console.log("  ✓ lotus_plan_usage: definiciones de activo, mes de Bogotá (bordes y cambio de mes), aislamiento y privilegios");
+
+// La migración se puede volver a ejecutar sin perder datos.
+await db.exec(fs.readFileSync(dir + "20261211130000_plan_limits.sql", "utf8"));
+assert.equal((await svc(`select count(*)::int n from public.plan_interest where user_id='${P}'`)).rows[0].n, 2);
+assert.equal((await svc(`select plan_simulated from public.profiles where id='${P}'`)).rows[0].plan_simulated, "pro");
+console.log("  ✓ migración MP-06 re-ejecutable");
 
 console.log("\nSQL: TODO OK");

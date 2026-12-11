@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import { LoaderCircle } from "lucide-react";
 import { createLinkAction, type LinkFormState } from "@/app/dashboard/links/actions";
 import { AuthField } from "@/components/AuthField";
@@ -114,7 +115,12 @@ export function LinkForm({ merchantName }: { merchantName: string }) {
           )}
         </fieldset>
 
-        {state.error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-red-100">{state.error}</p>}
+        {state.error && (
+          <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-red-100">
+            {state.error}
+            {state.planHref && <> <Link href={state.planHref} className="font-bold underline underline-offset-2">Ver mi plan</Link></>}
+          </p>
+        )}
 
         <button disabled={pending} className="hidden min-h-12 items-center justify-center gap-2 rounded-xl bg-[#7C3AED] px-8 text-sm font-bold text-white hover:bg-[#6D28D9] disabled:opacity-60 lg:inline-flex">
           {pending && <LoaderCircle aria-hidden className="h-4 w-4 animate-spin motion-reduce:animate-none" />}
@@ -137,7 +143,7 @@ export function LinkForm({ merchantName }: { merchantName: string }) {
             <dl className="mt-3 space-y-1.5 text-sm">
               <div className="flex justify-between"><dt className="text-slate-700">Cobro al cliente</dt><dd className="whitespace-nowrap font-semibold">{cop(amountCop)}</dd></div>
               <div className="flex justify-between"><dt className="text-slate-700">Comisión estimada de Mercado Pago (con IVA)</dt><dd className="whitespace-nowrap font-semibold">− {cop(gatewayFee)}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-700">Lotus</dt><dd className="whitespace-nowrap font-semibold">{ACTIVE_BILLING_MODEL === "plan" ? "$0 · gratis en la beta" : `− ${cop(lotusFee)}`}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-700">{lotusFee > 0 ? "Comisión de Lotus" : "Lotus"}</dt><dd className="whitespace-nowrap font-semibold">{lotusFee > 0 ? `− ${cop(lotusFee)}` : ACTIVE_BILLING_MODEL === "plan" ? "$0 · gratis en la beta" : `− ${cop(lotusFee)}`}</dd></div>
               <div className="flex justify-between border-t border-slate-100 pt-1.5"><dt className="font-bold">Recibes por cuota</dt><dd className="whitespace-nowrap font-extrabold text-[#5B21B6]">{cop(net)}</dd></div>
               {fixed && validInstallments && (
                 <div className="flex justify-between"><dt className="text-slate-700">Total que recibirás ({n} cuotas)</dt><dd className="whitespace-nowrap font-semibold">{cop(net * n)}</dd></div>

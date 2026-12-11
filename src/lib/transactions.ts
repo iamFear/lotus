@@ -5,7 +5,8 @@ const BASE_COLUMNS = "id, occurred_at, amount_cop, method, status, direction, cu
 // B-25: el desglose del cobro (comisión, retenciones, disponibilidad, sandbox) vive en `charges`; los
 // reembolsos y contracargos son filas de `transactions` ligadas al cobro por `parent_id`.
 const SOURCE_COLUMNS = `${BASE_COLUMNS}, source`;
-const NET_COLUMNS = `${SOURCE_COLUMNS}, kind, parent_id, charge:charges(fee_cop, withholding_cop, mp_net_cop, money_release_at, sandbox)`;
+const NET_COLUMNS = `${SOURCE_COLUMNS}, kind, parent_id, charge:charges(fee_cop, lotus_fee_cop, withholding_cop, mp_net_cop, money_release_at, sandbox)`;
+const NET_COLUMNS_NO_LOTUS = `${SOURCE_COLUMNS}, kind, parent_id, charge:charges(fee_cop, withholding_cop, mp_net_cop, money_release_at, sandbox)`;
 const PAGE = 1000; // máximo por petición de PostgREST
 const MAX_PAGES = 100; // tope de seguridad: 100.000 filas
 
@@ -23,6 +24,7 @@ export interface Row {
   parent_id?: string | null;
   charge?: {
     fee_cop: number | string;
+    lotus_fee_cop?: number | string | null;
     withholding_cop: number | string;
     mp_net_cop: number | string | null;
     money_release_at: string | null;
@@ -47,6 +49,7 @@ export function toTransaction(r: Row): Transaction {
     parentId: r.parent_id ?? undefined,
     ...(c ? {
       fee: Number(c.fee_cop),
+      lotusFee: c.lotus_fee_cop ? Number(c.lotus_fee_cop) : 0,
       withholding: Number(c.withholding_cop),
       mpNet: c.mp_net_cop === null ? null : Number(c.mp_net_cop),
       releaseAt: c.money_release_at,
@@ -74,7 +77,7 @@ export async function loadRemoteTransactions(
   // `source` y el desglose (MP-05) llegan con migraciones. Si el código se despliega antes que la
   // migración (columna o relación inexistente) se baja un nivel en vez de dejar el dashboard vacío.
   const since = new Date(Date.now() - 366 * 24 * 3_600_000).toISOString();
-  const tiers = [NET_COLUMNS, SOURCE_COLUMNS, BASE_COLUMNS];
+  const tiers = [NET_COLUMNS, NET_COLUMNS_NO_LOTUS, SOURCE_COLUMNS, BASE_COLUMNS];
   let tier = 0;
   for (let page = 0; page < MAX_PAGES; page++) {
     const { data, error } = await sb

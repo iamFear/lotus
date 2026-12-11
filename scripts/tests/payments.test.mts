@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { resolveEffectivePlan } from "../../src/lib/plan/effective.ts";
 import { RELEASE_TERMS, mpFeeEstimate } from "../../src/lib/payments/fees.ts";
 import {
-  ACTIVE_BILLING_MODEL, BETA_EFFECTIVE_PLAN, BETA_FREE, chargeBreakdown, checkPlanLimit,
+  ACTIVE_BILLING_MODEL, BETA_EFFECTIVE_PLAN, BETA_FREE, chargeBreakdown, lotusFeeForPlan, realPlanId, checkPlanLimit,
   getPlan, monthlyVolumeStatus, perChargeLotusFee, planForMonthlyVolume, releaseTermForPlan,
 } from "../../src/lib/payments/billing.ts";
 import { mockProvider } from "../../src/lib/payments/mock.ts";
@@ -44,10 +45,9 @@ test("planForMonthlyVolume respeta el límite superior inclusivo de cada tramo",
 });
 
 test("checkPlanLimit: crear uno más, con aviso al 80 %", () => {
-  const g2 = checkPlanLimit("gratis", "link", 2);
-  assert.deepEqual(g2, { allowed: true, limit: 3, used: 2, warn: true });
-  assert.equal(checkPlanLimit("gratis", "link", 3).allowed, false);
-  assert.equal(checkPlanLimit("gratis", "link", 0).warn, false);
+  assert.deepEqual(checkPlanLimit("gratis", "link", 0), { allowed: true, limit: 1, used: 0, warn: true });
+  assert.equal(checkPlanLimit("gratis", "link", 1).allowed, false);
+  assert.deepEqual(checkPlanLimit("gratis", "subscriber", 10_000), { allowed: true, limit: null, used: 10_000, warn: false });
   assert.equal(checkPlanLimit("premium", "subscriber", 238).warn, false); // ceil(300*0.8)=240; 239 < 240
   assert.equal(checkPlanLimit("premium", "subscriber", 239).warn, true);
   assert.equal(checkPlanLimit("premium", "subscriber", 299).allowed, true);
@@ -88,6 +88,44 @@ test("chargeBreakdown: la comisión nunca iguala el cobro y el neto = cobro − 
   assert.equal(chargeBreakdown(100_000, { model: "por_cobro" }).lotusFeeCop, 1_800);
   assert.equal(chargeBreakdown(100_000, { model: "por_cobro" }).netCop, 100_000 - 4_872 - 1_800);
   assert.deepEqual(chargeBreakdown(100_000), chargeBreakdown(100_000, { model: ACTIVE_BILLING_MODEL }));
+});
+
+test("lotusFeeForPlan: 1 % con un solo redondeo en Gratis; 0 en Premium, Pro y A medida", () => {
+  assert.equal(getPlan("gratis").lotusFeeBps, 100);
+  assert.equal(lotusFeeForPlan("gratis", 100_000), 1_000);
+  assert.equal(lotusFeeForPlan("gratis", 1_600), 16);
+  assert.equal(lotusFeeForPlan("gratis", 1_650), 17); // 16,5 → mitades hacia arriba
+  assert.equal(lotusFeeForPlan("gratis", 1_649), 16);
+  for (const p of ["premium", "pro", "a_medida"] as const) {
+    assert.equal(getPlan(p).lotusFeeBps, 0);
+    assert.equal(lotusFeeForPlan(p, 100_000), 0);
+  }
+  assert.throws(() => lotusFeeForPlan("gratis", 0), RangeError);
+  assert.throws(() => lotusFeeForPlan("gratis", 10.5), RangeError);
+});
+
+test("chargeBreakdown con plan Gratis: Mercado Pago + Lotus (línea propia) y neto", () => {
+  const b = chargeBreakdown(100_000, { planId: "gratis" });
+  assert.deepEqual(b, { amountCop: 100_000, gatewayFeeCop: 4_872, lotusFeeCop: 1_000, totalFeeCop: 5_872, netCop: 94_128 });
+  assert.equal(chargeBreakdown(100_000, { planId: "premium" }).lotusFeeCop, 0);
+  assert.equal(chargeBreakdown(100_000, { planId: "pro" }).netCop, 100_000 - 4_872);
+  for (const a of [1_600, 1_601, 20_000_000]) {
+    const g = chargeBreakdown(a, { planId: "gratis" });
+    assert.ok(g.totalFeeCop < a);
+    assert.equal(g.netCop, a - g.gatewayFeeCop - g.lotusFeeCop);
+  }
+  // El modelo alterno por cobro no suma además el 1 % del plan.
+  assert.equal(chargeBreakdown(100_000, { model: "por_cobro", planId: "gratis" }).lotusFeeCop, 1_800);
+});
+
+test("la comisión real sigue el plan REAL del comercio: el simulado no la cambia", () => {
+  assert.equal(realPlanId(), BETA_EFFECTIVE_PLAN);
+  // Un administrador que simula Gratis ve los límites de Gratis, pero el cobro se calcula con el plan real.
+  const sim = resolveEffectivePlan({ userIsAdmin: true, simulated: "gratis" });
+  assert.equal(sim.planId, "gratis");
+  assert.equal(chargeBreakdown(100_000).lotusFeeCop, 0);
+  assert.deepEqual(chargeBreakdown(100_000), chargeBreakdown(100_000, { planId: realPlanId() }));
+  assert.equal(chargeBreakdown(100_000, { planId: sim.planId }).lotusFeeCop, 1_000); // solo si alguien pasa el plan simulado a propósito
 });
 
 test("el proveedor mock aprueba, rechaza bajo pedido y no repite referencias", async () => {

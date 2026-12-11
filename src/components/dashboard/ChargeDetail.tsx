@@ -32,6 +32,7 @@ export function ChargeDetail({ tx, onClose }: { tx: Transaction; onClose: () => 
   const rows: { label: string; value: string; sign: "" | "−" }[] = [
     { label: "Comisión de Mercado Pago", value: cop(n.feeBase), sign: "−" },
     { label: "IVA de la comisión (19 %)", value: cop(n.feeVat), sign: "−" },
+    ...(n.lotusFee > 0 ? [{ label: "Comisión de Lotus", value: cop(n.lotusFee), sign: "−" as const }] : []),
     { label: "Retenciones", value: cop(n.withholding), sign: "−" },
   ];
 

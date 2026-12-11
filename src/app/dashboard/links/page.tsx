@@ -7,6 +7,8 @@ import { KpiGrid } from "@/components/links/KpiGrid";
 import { ShareLinkButton, WhatsAppShareLink } from "@/components/links/ShareLinkButton";
 import { StatusBadge } from "@/components/links/StatusBadge";
 import { SubmitButton } from "@/components/links/SubmitButton";
+import { PlanNotices } from "@/components/plan/PlanNotices";
+import { loadPlanContext } from "@/lib/plan/server";
 import { duplicateLinkAction, setLinkStatusAction } from "./actions";
 import { loadApprovedCharges, loadLinks, loadSubscriptions, rollup } from "@/lib/links/queries";
 import { publicOrigin, requireMerchant } from "@/lib/links/server";
@@ -18,11 +20,11 @@ export const metadata = { title: "Links de pago — Lotus" };
 const BTN = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#C9C2E8] bg-white px-3 text-sm font-semibold text-[#5B21B6] hover:bg-[#F5F3FF]";
 const FILTERS = [["", "Vigentes"], ["activo", "Activos"], ["pausado", "Pausados"], ["archivado", "Archivados"]] as const;
 
-export default async function LinksPage({ searchParams }: { searchParams: Promise<{ estado?: string }> }) {
-  const { business, sb } = await requireMerchant();
-  const { estado } = await searchParams;
-  const [links, subs, charges, origin] = await Promise.all([
-    loadLinks(sb), loadSubscriptions(sb), loadApprovedCharges(sb), publicOrigin(),
+export default async function LinksPage({ searchParams }: { searchParams: Promise<{ estado?: string; limite?: string }> }) {
+  const { business, sb, userId } = await requireMerchant();
+  const { estado, limite } = await searchParams;
+  const [links, subs, charges, origin, { plan, usage }] = await Promise.all([
+    loadLinks(sb), loadSubscriptions(sb), loadApprovedCharges(sb), publicOrigin(), loadPlanContext(sb, userId),
   ]);
   const totals = rollup(subs, charges);
   const filter = estado === "pausado" || estado === "archivado" || estado === "activo" ? estado : "";
@@ -40,6 +42,8 @@ export default async function LinksPage({ searchParams }: { searchParams: Promis
         </Link>
       }
     >
+      <PlanNotices planId={plan.planId} usage={usage} simulating={plan.simulating} reason={limite} />
+
       <KpiGrid items={[
         { label: "Suscriptores activos", value: num(totals.active), hint: "en todos tus links" },
         { label: "Ingreso mensual recurrente", value: cop(totals.mrr), hint: "estimado, antes de comisiones" },

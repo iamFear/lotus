@@ -32,9 +32,14 @@ test("la estimación de la vista previa (B-09) ya trae el IVA incluido: su IVA d
 
 test("neto de un cobro = bruto − comisión base − IVA − retenciones, al peso", () => {
   const n = chargeNet(charge())!;
-  assert.deepEqual(n, { gross: 50_000, feeBase: 2_447, feeVat: 465, withholding: 957, net: 46_131 });
+  assert.deepEqual(n, { gross: 50_000, feeBase: 2_447, feeVat: 465, lotusFee: 0, withholding: 957, net: 46_131 });
   assert.equal(n.gross - n.feeBase - n.feeVat - n.withholding, n.net);
   assert.equal(chargeNet(charge({ withholding: undefined }))!.net, 50_000 - 2_912);
+  // Plan Gratis: fee guardado = Mercado Pago + Lotus (1 % = 500); el IVA solo se deriva de la parte de Mercado Pago.
+  const g = chargeNet(charge({ fee: 2_912 + 500, lotusFee: 500 }))!;
+  assert.deepEqual(g, { gross: 50_000, feeBase: 2_447, feeVat: 465, lotusFee: 500, withholding: 957, net: 46_131 - 500 });
+  assert.equal(g.gross - g.feeBase - g.feeVat - g.lotusFee - g.withholding, g.net);
+  assert.equal(chargeNet(charge({ fee: 100, lotusFee: 999 }))!.lotusFee, 100, "la comisión de Lotus nunca supera la total");
   // Sin comisión registrada (demo), con otra dirección o sin aprobar: no hay desglose.
   assert.equal(chargeNet(charge({ fee: undefined })), null);
   assert.equal(chargeNet(charge({ type: "enviada" })), null);

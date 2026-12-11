@@ -13,7 +13,7 @@
 import { createHash } from "node:crypto";
 import { parseExternalReference } from "../checkout/attempt.ts";
 import { isFrequency, nextChargeAfter } from "../links/model.ts";
-import { chargeBreakdown, lotusFeePerCharge } from "./billing.ts";
+import { chargeBreakdown, type PlanId } from "./billing.ts";
 import { MpHttpError, sumCharges } from "./mercadopago.ts";
 import { mpSandboxFromEnv, paymentSettlement, type MercadoPagoReader, type MpPaymentDetail } from "./mercadopago.ts";
 import { verifyMercadoPagoSignature } from "./mp-signature.ts";
@@ -74,7 +74,8 @@ export interface EventStore {
   knownChargeRefs(subscriptionId: string): Promise<Set<string>>;
   recordCharge(a: {
     subscriptionId: string; providerRef: string; status: "aprobada" | "fallida";
-    feeCop: number; withholdingCop: number; paidAt: string | null; nextChargeAt: string | null;
+    /** Comisión total guardada = Mercado Pago + Lotus (`lotusFeeCop`). */
+    feeCop: number; lotusFeeCop: number; withholdingCop: number; paidAt: string | null; nextChargeAt: string | null;
   }): Promise<{ chargeId: string; created: boolean }>;
   syncState(subscriptionId: string, state: SyncState, nextChargeAt: string | null): Promise<boolean>;
   /** MP-05: neto informado, fecha de disponibilidad y marca de prueba de un cobro ya registrado. Idempotente. */
@@ -234,17 +235,21 @@ async function findSubscription(deps: Deps, ctx: Ctx, externalReference: string 
   return { sub, externalReference };
 }
 
-/** Comisión y retención del cobro: las reales de Mercado Pago si son coherentes; si no, la estimación y retención 0. */
-export function chargeFigures(amountCop: number, payment: MpPaymentDetail): { feeCop: number; withholdingCop: number } {
-  const estimate = chargeBreakdown(amountCop).totalFeeCop;
+/**
+ * Comisión y retención del cobro: las reales de Mercado Pago si son coherentes; si no, la estimación y retención 0.
+ * `feeCop` es el total guardado (Mercado Pago + Lotus); `lotusFeeCop` es la parte de Lotus (plan REAL del comercio,
+ * 0 en la beta) y se guarda aparte para mostrarla como línea propia.
+ */
+export function chargeFigures(amountCop: number, payment: MpPaymentDetail, planId?: PlanId): { feeCop: number; lotusFeeCop: number; withholdingCop: number } {
+  const b = chargeBreakdown(amountCop, planId ? { planId } : {});
   const real = sumCharges(payment);
   if (real) {
-    const fee = real.feeCop + lotusFeePerCharge(amountCop);
+    const fee = real.feeCop + b.lotusFeeCop;
     if (Number.isSafeInteger(fee) && fee >= 0 && real.withholdingCop >= 0 && fee + real.withholdingCop < amountCop) {
-      return { feeCop: fee, withholdingCop: real.withholdingCop };
+      return { feeCop: fee, lotusFeeCop: b.lotusFeeCop, withholdingCop: real.withholdingCop };
     }
   }
-  return { feeCop: estimate, withholdingCop: 0 };
+  return { feeCop: b.totalFeeCop, lotusFeeCop: b.lotusFeeCop, withholdingCop: 0 };
 }
 
 /** Consulta el pago a Mercado Pago, lo compara con la base y lo registra. Reutilizado por avisos y conciliación. */
@@ -266,7 +271,7 @@ export async function applyPayment(paymentId: string, deps: Deps, ctx: Ctx): Pro
   if (!status) return { status: "procesado", reason: `sin_cambio:${mpStatus || "desconocido"}`, ...base };
 
   const amount = Number(sub.amount_cop);
-  const figures = status === "aprobada" ? chargeFigures(amount, payment) : { feeCop: 0, withholdingCop: 0 };
+  const figures = status === "aprobada" ? chargeFigures(amount, payment) : { feeCop: 0, lotusFeeCop: 0, withholdingCop: 0 };
   const next = isFrequency(sub.frequency)
     ? nextChargeAfter(new Date(sub.started_at), { frequency: sub.frequency, installments: sub.installments }, sub.charges_paid + 1)
     : null;
