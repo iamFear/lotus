@@ -5,7 +5,7 @@ export function FilterChips({
   label, items,
 }: { label: string; items: { href: string; label: string; active: boolean; count?: number }[] }) {
   return (
-    <nav aria-label={label} className="nice-scroll -mb-1 flex gap-2 overflow-x-auto pb-1">
+    <nav aria-label={label} className="nice-scroll flex gap-2 overflow-x-auto pb-1">
       {items.map((it) => (
         <Link
           key={it.label}
