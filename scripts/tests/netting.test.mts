@@ -25,8 +25,8 @@ test("IVA de la comisión: base + IVA suman la comisión al peso", () => {
 test("la estimación de la vista previa (B-09) ya trae el IVA incluido: su IVA derivado es el 19 % de la base", () => {
   const est = mpFeeEstimate(50_000);
   const { base, vat } = splitFeeVat(est);
-  assert.equal(est, 2_910);
-  assert.ok(Math.abs(base - (50_000 * 0.0329 + 800)) <= 1);
+  assert.equal(est, 2_912);
+  assert.ok(Math.abs(base - (50_000 * 0.03294 + 800)) <= 1);
   assert.ok(Math.abs(vat - base * 0.19) <= 1);
 });
 

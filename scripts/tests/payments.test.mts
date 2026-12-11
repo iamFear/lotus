@@ -10,10 +10,12 @@ import { getPaymentProvider } from "../../src/lib/payments/index.ts";
 import { hashManageToken, isWellFormedToken, newManageToken } from "../../src/lib/payments/tokens.ts";
 import { parseCheckout } from "../../src/lib/checkout/payer.ts";
 
-test("mpFeeEstimate: 3,29 % + $800 + IVA 19 %, un solo redondeo al peso", () => {
-  assert.equal(mpFeeEstimate(100_000), 4_867);
-  assert.equal(mpFeeEstimate(1_600), 1_015); // (526_400+8_000_000)*119 = 1_014_641_600 → +500_000 → 1_015_141_600/1e6
-  assert.equal(mpFeeEstimate(50_000), 2_910); // (16_450_000+8_000_000)*119 = 2_909_550_000 → +500_000 → 2_910_050_000/1e6
+test("mpFeeEstimate: 3,294 % + $800 + IVA 19 %, un solo redondeo al peso", () => {
+  // Cobros reales del sandbox de Mercado Pago (comisión con IVA incluido).
+  assert.equal(mpFeeEstimate(30_000), 2_128); // (98_820_000+80_000_000)*119/1e7 = 2127,96 → 2128
+  assert.equal(mpFeeEstimate(50_000), 2_912); // (164_700_000+80_000_000)*119/1e7 = 2911,93 → 2912
+  assert.equal(mpFeeEstimate(100_000), 4_872); // (329_400_000+80_000_000)*119/1e7 = 4871,86 → 4872
+  assert.equal(mpFeeEstimate(1_600), 1_015); // (5_270_400+80_000_000)*119/1e7 = 1014,72 → 1015
   for (const bad of [0, -1, 10.5, Number.NaN]) assert.throws(() => mpFeeEstimate(bad), RangeError);
 });
 
@@ -26,8 +28,8 @@ test("perChargeLotusFee: 1,5 % + $300 por cuota aprobada", () => {
 
 test("el plazo de retiro no cambia la comisión: tabla de plazos solo con días y etiqueta", () => {
   assert.deepEqual(RELEASE_TERMS.map((t) => [t.id, t.days]), [["t0", 0], ["t14", 14]]);
-  assert.equal(mpFeeEstimate(100_000), 4_867);
-  assert.equal(mpFeeEstimate(50_000), 2_910);
+  assert.equal(mpFeeEstimate(100_000), 4_872);
+  assert.equal(mpFeeEstimate(50_000), 2_912);
 });
 
 test("planForMonthlyVolume respeta el límite superior inclusivo de cada tramo", () => {
@@ -82,9 +84,9 @@ test("chargeBreakdown: la comisión nunca iguala el cobro y el neto = cobro − 
     }
   }
   assert.equal(chargeBreakdown(100_000, { model: "plan" }).lotusFeeCop, 0);
-  assert.equal(chargeBreakdown(100_000, { model: "plan" }).totalFeeCop, 4_867);
+  assert.equal(chargeBreakdown(100_000, { model: "plan" }).totalFeeCop, 4_872);
   assert.equal(chargeBreakdown(100_000, { model: "por_cobro" }).lotusFeeCop, 1_800);
-  assert.equal(chargeBreakdown(100_000, { model: "por_cobro" }).netCop, 100_000 - 4_867 - 1_800);
+  assert.equal(chargeBreakdown(100_000, { model: "por_cobro" }).netCop, 100_000 - 4_872 - 1_800);
   assert.deepEqual(chargeBreakdown(100_000), chargeBreakdown(100_000, { model: ACTIVE_BILLING_MODEL }));
 });
 
