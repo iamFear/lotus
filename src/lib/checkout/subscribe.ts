@@ -1,10 +1,13 @@
 import "server-only";
+import { after } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { getPaymentProvider } from "@/lib/payments";
 import { chargeBreakdown, lotusFeePerCharge } from "@/lib/payments/billing";
 import { hashManageToken, newManageToken } from "@/lib/payments/tokens";
 import { payoutAccountRequired } from "@/lib/payouts/admin";
 import { isFrequency, nextChargeAfter } from "@/lib/links/model";
+import { sendConfirmationSafe } from "@/lib/mail/send-confirmation";
+import { publicOrigin } from "@/lib/links/server";
 import {
   buildExternalReference, gatewayKeyFor, isUuid, isWellFormedCardToken, manageTokenFor, subscriptionIdFor,
 } from "./attempt";
@@ -125,7 +128,7 @@ export async function subscribeToLink(slug: string, input: CheckoutInput): Promi
     }
   }
 
-  const { error } = await admin.rpc("lotus_start_subscription", {
+  const { data: newSubscriptionId, error } = await admin.rpc("lotus_start_subscription", {
     p_link_id: link.id,
     p_payer_name: input.payer.name,
     p_payer_email: input.payer.email,
@@ -175,6 +178,15 @@ export async function subscribeToLink(slug: string, input: CheckoutInput): Promi
       p_money_release_at: first.releaseAt ?? null,
       p_sandbox: provider.sandbox,
     }).then(() => undefined, () => undefined);
+
+    // B-26: correo de confirmación de la primera cuota, DESPUÉS de responder (after) y sin poder afectar el resultado.
+    // Un reintento, otro aviso o la conciliación no envían un segundo correo: el reclamo atómico vive en la base.
+    const confirmationId = subscriptionId ?? (typeof newSubscriptionId === "string" ? newSubscriptionId : null);
+    if (confirmationId) {
+      const requestOrigin = await publicOrigin().catch(() => null);
+      const send = () => sendConfirmationSafe(confirmationId, { requestOrigin, manageToken: manage.token });
+      try { after(send); } catch { void send(); }
+    }
   }
   return { ok: true, token: manage.token, pending: !first };
 }

@@ -431,4 +431,76 @@ console.log("  ✓ lotus_record_reversal: parcial, total, contracargo, idempoten
 await db.exec(fs.readFileSync(dir + "20261211010410_net_explained.sql", "utf8"));
 console.log("  ✓ migración MP-05 re-ejecutable");
 
+// ---------- MP-05b · correo de confirmación (B-26) ----------
+const claimMail = async (id) => (await svc(`select * from public.lotus_claim_confirmation_email('${id}')`)).rows;
+const finishMail = async (id, ok, count = true) => (await svc(`select public.lotus_finish_confirmation_email('${id}', ${ok}, ${count}) as r`)).rows[0].r;
+const mailRow = async (id) => (await svc(`select confirmation_sent_at, confirmation_claimed_at, confirmation_attempts from public.subscriptions where id='${id}'`)).rows[0];
+const startMp = async (name, email, ref, pending = false) => (await svc(
+  `select public.lotus_start_subscription('${link2}','${name}','${email}',null,'mercadopago','mp_pre_${ref}','${"ee" + ref.padStart(2, "0") + "f".repeat(60)}',now(),900,now() + interval '1 month',${pending ? "null" : `'pay_${ref}'`},null,300,${pending}) as id`)).rows[0].id;
+
+// Un reclamo: solo el primero gana, y los datos no incluyen comisiones ni tarjeta.
+const m6 = await startMp("Cli Seis", "seis@c.co", "6");
+const c1 = await claimMail(m6);
+assert.equal(c1.length, 1);
+assert.equal(c1[0].out_payer_email, "seis@c.co"); assert.equal(c1[0].out_link_title, "Plan 2 cuotas");
+assert.equal(c1[0].out_merchant_name, "Negocio Gamma"); assert.equal(Number(c1[0].out_amount_cop), 20000);
+assert.equal(c1[0].out_frequency, "mensual"); assert.equal(c1[0].out_installments, 2); assert.ok(c1[0].out_paid_at);
+assert.deepEqual(Object.keys(c1[0]).sort(), [
+  "out_amount_cop", "out_frequency", "out_installments", "out_link_title", "out_merchant_name", "out_next_charge_at",
+  "out_paid_at", "out_payer_email", "out_payer_name", "out_provider", "out_sandbox"]);
+assert.equal((await claimMail(m6)).length, 0, "dos reclamos seguidos: solo el primero gana");
+// Tras un envío correcto no se reclama más ni se puede deshacer.
+assert.equal(await finishMail(m6, true), true);
+assert.ok((await mailRow(m6)).confirmation_sent_at);
+assert.equal((await claimMail(m6)).length, 0, "enviado: no se reclama de nuevo");
+assert.equal(await finishMail(m6, false), false, "un fallo posterior no reabre un correo enviado");
+assert.equal((await claimMail(m6)).length, 0);
+
+// Tras un fallo se puede reintentar hasta el tope (5 intentos).
+const m7 = await startMp("Cli Siete", "siete@c.co", "7");
+for (let i = 1; i <= 5; i++) {
+  assert.equal((await claimMail(m7)).length, 1, `intento ${i}: se puede reclamar`);
+  assert.equal(await finishMail(m7, false), true);
+  assert.equal((await mailRow(m7)).confirmation_attempts, i);
+  assert.equal((await mailRow(m7)).confirmation_claimed_at, null, "el fallo libera el reclamo");
+}
+assert.equal((await claimMail(m7)).length, 0, "con 5 intentos fallidos ya no se reclama");
+assert.equal((await mailRow(m7)).confirmation_sent_at, null);
+
+// Un fallo «sin contar intento» (p. ej. no había destino) libera sin gastar uno.
+const m8 = await startMp("Cli Ocho", "ocho@c.co", "8");
+assert.equal((await claimMail(m8)).length, 1);
+assert.equal(await finishMail(m8, false, false), true);
+assert.equal((await mailRow(m8)).confirmation_attempts, 0);
+
+// Reclamo vigente bloquea; vencido (proceso muerto) se retoma y cuenta como intento.
+const m9 = await startMp("Cli Nueve", "nueve@c.co", "9");
+assert.equal((await claimMail(m9)).length, 1);
+assert.equal((await claimMail(m9)).length, 0, "reclamo vigente");
+await svc(`update public.subscriptions set confirmation_claimed_at = now() - interval '11 minutes' where id='${m9}'`);
+assert.equal((await claimMail(m9)).length, 1, "reclamo vencido se retoma");
+assert.equal((await mailRow(m9)).confirmation_attempts, 1);
+
+// Sin cuota aprobada (pendiente) o cancelada: nada que confirmar.
+const mPend = await startMp("Cli Diez", "diez@c.co", "10", true);
+assert.equal((await claimMail(mPend)).length, 0, "pendiente sin cuota aprobada");
+assert.equal((await mailRow(mPend)).confirmation_claimed_at, null);
+assert.equal((await claimMail(sub5)).length, 0, "cancelada sin cuota aprobada");
+assert.equal((await claimMail("00000000-0000-4000-8000-000000000000")).length, 0, "id inexistente");
+const mCanc = await startMp("Cli Once", "once@c.co", "11");
+await svc(`select public.lotus_cancel_subscription('${mCanc}')`);
+assert.equal((await claimMail(mCanc)).length, 0, "cancelada antes del correo: no se envía");
+
+// Privilegios: solo el servidor.
+await denied("authenticated", C, `select * from public.lotus_claim_confirmation_email('${m8}')`, "cliente no ejecuta lotus_claim_confirmation_email");
+await denied("anon", null, `select * from public.lotus_claim_confirmation_email('${m8}')`, "anon no ejecuta lotus_claim_confirmation_email");
+await denied("authenticated", C, `select public.lotus_finish_confirmation_email('${m8}', true)`, "cliente no ejecuta lotus_finish_confirmation_email");
+await denied("anon", null, `select public.lotus_finish_confirmation_email('${m8}', true)`, "anon no ejecuta lotus_finish_confirmation_email");
+await denied("authenticated", C, `update public.subscriptions set confirmation_sent_at = now() where id='${m8}'`, "comercio no edita confirmation_sent_at");
+
+// La migración se puede volver a ejecutar sin marcar como enviadas las suscripciones pendientes de correo.
+await db.exec(fs.readFileSync(dir + "20261211115036_confirmation_email.sql", "utf8"));
+assert.equal((await mailRow(m8)).confirmation_sent_at, null, "re-ejecutar no marca como enviado");
+console.log("  ✓ correo de confirmación: reclamo atómico, un solo envío, reintento con tope, reclamo vencido, solo servidor");
+
 console.log("\nSQL: TODO OK");

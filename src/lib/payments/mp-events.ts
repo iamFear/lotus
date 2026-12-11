@@ -88,6 +88,12 @@ export interface Deps {
   graceMs?: number;
   /** true = sandbox de Mercado Pago. Por defecto sale de `MP_SANDBOX`. */
   sandbox?: () => boolean;
+  /**
+   * B-26: se llama cuando esta ejecución registró la PRIMERA cuota aprobada de una suscripción (ya activada).
+   * Debe ser seguro (no lanzar): igualmente se atrapa cualquier fallo, porque el cobro ya quedó registrado.
+   * El reclamo atómico en la base evita que un aviso repetido o la conciliación envíen un segundo correo.
+   */
+  onFirstCharge?: (subscriptionId: string) => Promise<void>;
 }
 
 const nowOf = (d: Deps) => (d.now ?? (() => new Date()))();
@@ -265,6 +271,7 @@ export async function applyPayment(paymentId: string, deps: Deps, ctx: Ctx): Pro
     ? nextChargeAfter(new Date(sub.started_at), { frequency: sub.frequency, installments: sub.installments }, sub.charges_paid + 1)
     : null;
 
+  const wasFirstCharge = sub.charges_paid === 0; // antes de registrar: nada de lo que sigue debe depender de una lectura posterior
   let res;
   try {
     res = await deps.store.recordCharge({
@@ -290,6 +297,10 @@ export async function applyPayment(paymentId: string, deps: Deps, ctx: Ctx): Pro
   // La primera cuota aprobada de una alta pendiente la activa.
   if (res.created && status === "aprobada" && sub.status === "pendiente") {
     await deps.store.syncState(sub.id, "authorized", next ? next.toISOString() : null);
+  }
+  // B-26: correo de confirmación de la primera cuota. Un fallo aquí jamás cambia el resultado del cobro.
+  if (res.created && status === "aprobada" && wasFirstCharge && deps.onFirstCharge) {
+    try { await deps.onFirstCharge(sub.id); } catch { /* el correo se reintenta en la conciliación */ }
   }
   return { status: "procesado", reason: res.created ? undefined : "duplicado", charged: res.created, ...base };
 }

@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { mercadoPagoReader } from "@/lib/payments/mercadopago";
 import { reconcile } from "@/lib/payments/mp-events";
 import { createSupabaseEventStore } from "@/lib/payments/mp-events-store";
+import { sendConfirmationSafe, sweepPendingConfirmations } from "@/lib/mail/send-confirmation";
 
 // Red de seguridad horaria (MP-04, B-24): reintenta avisos con error y recupera cobros aprobados cuyo
 // aviso nunca llegó. Vercel envía `Authorization: Bearer <CRON_SECRET>`; sin secreto o con otro → 401.
@@ -20,8 +21,14 @@ export async function GET(request: Request) {
   if (!authorized(request.headers.get("authorization"))) return new Response("No autorizado", { status: 401 });
   if (!getSupabaseAdmin()) return Response.json({ ok: false, motivo: "sin_base_de_datos" }, { status: 503 });
   try {
-    const summary = await reconcile({ store: createSupabaseEventStore(getSupabaseAdmin), reader: mercadoPagoReader });
-    return Response.json({ ok: true, ...summary });
+    const requestOrigin = new URL(request.url).origin;
+    const summary = await reconcile({
+      store: createSupabaseEventStore(getSupabaseAdmin), reader: mercadoPagoReader,
+      onFirstCharge: (subscriptionId) => sendConfirmationSafe(subscriptionId, { requestOrigin }),
+    });
+    // B-26: reintenta correos de confirmación pendientes (máx. 20 por corrida; nunca lanza).
+    const correos = await sweepPendingConfirmations({ limit: 20, requestOrigin });
+    return Response.json({ ok: true, ...summary, correosRevisados: correos });
   } catch {
     return Response.json({ ok: false, motivo: "error_interno" }, { status: 500 });
   }
