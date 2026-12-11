@@ -1,9 +1,12 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { AppShell } from "@/components/dashboard/AppShell";
 import { LinkForm } from "@/components/links/LinkForm";
 import { PlanNotices } from "@/components/plan/PlanNotices";
-import { loadPlanContext } from "@/lib/plan/server";
+import { getPlan } from "@/lib/payments/billing";
+import { decideNewLink } from "@/lib/plan/limits";
+import { countActiveLinks, loadPlanContext } from "@/lib/plan/server";
 import { requireMerchant } from "@/lib/links/server";
 
 export const metadata = { title: "Nuevo link de suscripción — Lotus" };
@@ -11,6 +14,12 @@ export const metadata = { title: "Nuevo link de suscripción — Lotus" };
 export default async function NewLinkPage() {
   const { business, sb, userId } = await requireMerchant();
   const { plan, usage } = await loadPlanContext(sb, userId);
+  // B-23: sin cupo no se muestra el formulario; se abre la alerta del plan en la lista de links. La acción del
+  // servidor sigue aplicando el límite aunque alguien llegue aquí por otro camino.
+  if (getPlan(plan.planId).maxActiveLinks !== null) {
+    const active = await countActiveLinks(sb, userId);
+    if (active !== null && !decideNewLink(plan.planId, active).allowed) redirect("/dashboard/links?limite=links");
+  }
   return (
     <AppShell
       business={business}
