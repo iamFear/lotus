@@ -9,6 +9,12 @@ import type {
 //  * Mercado Pago lleva el calendario de las cuotas siguientes: Lotus no las cobra.
 //  * `end_date` es inclusivo: para N cuotas se fija en inicio + (N−1) períodos + 1 día.
 //  * El primer pago se consulta por `external_reference` (trae comisión y retenciones en `charges_details`).
+//  * Cada suscripción lleva su propia `notification_url` (<NEXT_PUBLIC_SITE_URL>/api/webhooks/mercadopago).
+//    Motivo: el panel de la aplicación «Lotus Sandbox» solo admite el modo productivo y el historial de
+//    avisos quedó vacío con usuarios de prueba; la URL por objeto no depende del panel. La documentación
+//    dice que la URL fijada al crear un objeto tiene prioridad sobre la del panel; solo se envía si
+//    NEXT_PUBLIC_SITE_URL es https (si no, se omite y sigue valiendo el aviso del panel). La firma
+//    (`x-signature`) se valida igual en la ruta: sin firma válida el aviso sigue dando 401.
 // Reglas: el token de acceso nunca sale del servidor; no se registran tokens, tarjetas ni cuerpos de
 // respuesta (traen datos personales); un rechazo del pagador es un resultado, un fallo técnico lanza.
 
@@ -38,6 +44,8 @@ export interface MercadoPagoOptions {
   timeoutMs?: number;
   /** Adonde Mercado Pago devuelve al pagador (debe ser https). Por defecto el sitio de Lotus o el de Mercado Pago. */
   backUrl?: () => string;
+  /** URL de avisos por suscripción (https). Por defecto sale de NEXT_PUBLIC_SITE_URL; `undefined` la omite. */
+  notificationUrl?: () => string | undefined;
   /** Intentos para encontrar el primer pago tras crear la suscripción. */
   paymentLookupAttempts?: number;
   paymentLookupDelayMs?: number;
@@ -46,6 +54,12 @@ export interface MercadoPagoOptions {
 /** Fecha ISO con el offset de Bogotá (lo que espera `start_date` / `end_date`). */
 export function bogotaIso(d: Date): string {
   return new Date(d.getTime() - BOGOTA_OFFSET_MS).toISOString().replace("Z", "-05:00");
+}
+
+/** `<sitio>/api/webhooks/mercadopago` sin barras dobles; `undefined` si el sitio falta o no es https. */
+export function webhookUrlFromSite(site: string | undefined): string | undefined {
+  const base = site?.trim().replace(/\/+$/, "");
+  return base && base.startsWith("https://") && base.length > "https://".length ? `${base}/api/webhooks/mercadopago` : undefined;
 }
 
 /** Descripción de hasta 60 caracteres, sin cortar un par sustituto por la mitad. */
@@ -221,6 +235,7 @@ export function createMercadoPagoProvider(opts: MercadoPagoOptions = {}): Paymen
     const site = process.env.NEXT_PUBLIC_SITE_URL?.trim();
     return site && site.startsWith("https://") ? site : "https://www.mercadopago.com.co";
   });
+  const notificationUrl = opts.notificationUrl ?? (() => webhookUrlFromSite(process.env.NEXT_PUBLIC_SITE_URL));
   // En sandbox el primer pago aparece en /authorized_payments a los ~5 s y en /v1/payments/search a los ~9 s.
   const lookupAttempts = opts.paymentLookupAttempts ?? 8;
   const lookupDelay = opts.paymentLookupDelayMs ?? 1500;
@@ -264,11 +279,13 @@ export function createMercadoPagoProvider(opts: MercadoPagoOptions = {}): Paymen
       // Mercado Pago rechaza un start_date en el pasado («cannot be a past date»): mínimo ahora + 60 s.
       // La cuota 1 se cobra igual al crear la suscripción.
       const start = new Date(Math.max((input.startDate ?? now()).getTime(), now().getTime() + 60_000));
+      const notifyUrl = notificationUrl();
       const body = {
         reason: clampReason(input.reason),
         external_reference: input.externalReference,
         payer_email: input.payer.email,
         back_url: backUrl(),
+        ...(notifyUrl ? { notification_url: notifyUrl } : {}),
         card_token_id: input.cardToken,
         status: "authorized",
         auto_recurring: autoRecurring({ amountCop: input.amountCop, frequency: input.frequency, installments: input.installments, start }),
