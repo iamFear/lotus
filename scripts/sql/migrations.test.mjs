@@ -611,9 +611,9 @@ console.log("  ✓ migración MP-06 re-ejecutable");
 
 
 // =====================================================================================================
-// MP-07 · parte 1 · endurecimiento (20261211140000_hardening.sql)
+// MP-07 · parte 1 · endurecimiento (20261211184735_hardening.sql)
 // =====================================================================================================
-const HARD = "20261211140000_hardening.sql";
+const HARD = "20261211184735_hardening.sql";
 const hit = async (key, limit, win) => (await svc(`select * from public.lotus_rate_hit('${key}', ${limit}, ${win})`)).rows[0];
 
 // --- (b) lotus_rate_hit ---
