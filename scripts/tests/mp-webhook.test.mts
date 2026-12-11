@@ -507,3 +507,24 @@ test("MP-05: un pago rechazado no guarda detalle", async () => {
   await deliver(signedRequest(), deps(s, makeReader({ payments: { "987": approved({ status: "rejected" }) } })));
   assert.deepEqual(s.details, []);
 });
+
+test("B-26: la primera cuota aprobada dispara el gancho del correo una sola vez, y su fallo no afecta el cobro", async () => {
+  const calls: string[] = [];
+  const s = makeStore([{ status: "pendiente", charges_paid: 0 }]); const r = makeReader();
+  const d = deps(s, r, { onFirstCharge: async (id) => { calls.push(id); throw new Error("correo caído"); } });
+  await deliver(signedRequest(), d);
+  assert.deepEqual(calls, [SUB]);
+  assert.equal(s.charges.length, 1, "el cobro quedó registrado aunque el gancho lanzó");
+  assert.equal(s.subscriptions.get(SUB)!.status, "activa");
+  // Aviso repetido: la cuota ya existe, no se vuelve a llamar.
+  await deliver(signedRequest({ notificationId: "n-2", action: "payment.created" }), d);
+  assert.deepEqual(calls, [SUB]);
+});
+
+test("B-26: una cuota posterior (no la primera) no dispara el gancho", async () => {
+  const calls: string[] = [];
+  const s = makeStore([{ status: "activa", charges_paid: 1 }]); const r = makeReader();
+  await deliver(signedRequest(), deps(s, r, { onFirstCharge: async (id) => { calls.push(id); } }));
+  assert.equal(s.charges.length, 1);
+  assert.deepEqual(calls, []);
+});

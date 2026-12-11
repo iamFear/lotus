@@ -60,6 +60,7 @@ export function CheckoutForm({
             <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> <span>{fe.terms}</span>
           </p>
         )}
+        <p className="mt-1 text-sm text-slate-700">Te enviaremos un correo de confirmación.</p>
       </div>
 
       {state.error && (

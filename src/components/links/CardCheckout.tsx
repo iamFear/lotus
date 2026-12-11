@@ -167,6 +167,7 @@ export function CardCheckout({ slug, amountCop, publicKey, sandbox }: { slug: st
             <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> <span>{fieldErrors.terms}</span>
           </p>
         )}
+        <p className="mt-1 text-sm text-slate-700">Te enviaremos un correo de confirmación.</p>
       </div>
 
       {/* Estados anunciados a lectores de pantalla. */}
