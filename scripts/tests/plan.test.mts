@@ -122,3 +122,29 @@ test("monto mensual: solo avisa al pasar el tope (mes de gracia, nada se bloquea
 test("los datos de los planes salen de LOTUS_PLANS (no se duplican)", () => {
   assert.deepEqual(LOTUS_PLANS.filter((p) => p.id !== "a_medida").map((p) => [p.id, p.priceCop]), [["gratis", 0], ["premium", 29_900], ["pro", 79_900]]);
 });
+
+import { limitDialogTitle, limitExplanation, planPerks, upgradeCards, upgradeOptions } from "../../src/lib/plan/limitDialog.ts";
+
+test("diálogo de límite: solo se ofrecen planes superiores al actual", () => {
+  assert.deepEqual(upgradeOptions("gratis").map((p) => p.id), ["premium", "pro"]);
+  assert.deepEqual(upgradeOptions("premium").map((p) => p.id), ["pro"]);
+  assert.deepEqual(upgradeOptions("pro"), []);
+  assert.deepEqual(upgradeOptions("a_medida"), []);
+});
+
+test("diálogo de límite: tarjetas con precio y ventajas tomadas de los datos del plan", () => {
+  const [premium, pro] = upgradeCards("gratis");
+  assert.match(premium.priceLabel, /29\.900/);
+  assert.match(pro.priceLabel, /79\.900/);
+  assert.ok(premium.perks.includes("Links activos sin límite"));
+  assert.ok(premium.perks.some((x) => /mismo día/.test(x) && /sin comisión de Lotus/.test(x)));
+  assert.ok(pro.perks.includes("Suscriptores sin límite"));
+  assert.ok(planPerks(getPlan("premium")).length <= 3);
+});
+
+test("diálogo de límite: la explicación usa el plan y su tope reales", () => {
+  assert.equal(limitExplanation("gratis"), "Tu plan Gratis permite 1 link activo y ya lo usas.");
+  assert.equal(limitExplanation("pro"), "Llegaste al límite de links activos de tu plan.");
+  assert.equal(limitDialogTitle("create"), "No pudimos crear el link");
+  assert.equal(limitDialogTitle("reactivate"), "No pudimos crear ni reactivar el link");
+});

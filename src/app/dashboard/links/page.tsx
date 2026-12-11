@@ -7,6 +7,7 @@ import { KpiGrid } from "@/components/links/KpiGrid";
 import { ShareLinkButton, WhatsAppShareLink } from "@/components/links/ShareLinkButton";
 import { StatusBadge } from "@/components/links/StatusBadge";
 import { SubmitButton } from "@/components/links/SubmitButton";
+import { LimitRedirectDialog } from "@/components/plan/LimitRedirectDialog";
 import { PlanNotices } from "@/components/plan/PlanNotices";
 import { loadPlanContext } from "@/lib/plan/server";
 import { duplicateLinkAction, setLinkStatusAction } from "./actions";
@@ -42,7 +43,8 @@ export default async function LinksPage({ searchParams }: { searchParams: Promis
         </Link>
       }
     >
-      <PlanNotices planId={plan.planId} usage={usage} simulating={plan.simulating} reason={limite} />
+      <PlanNotices planId={plan.planId} usage={usage} simulating={plan.simulating} reason={limite === "error" ? limite : undefined} />
+      <LimitRedirectDialog planId={plan.planId} />
 
       <KpiGrid items={[
         { label: "Suscriptores activos", value: num(totals.active), hint: "en todos tus links" },

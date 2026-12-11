@@ -13,13 +13,18 @@ import {
 import { ACTIVE_BILLING_MODEL, BETA_EFFECTIVE_PLAN, chargeBreakdown, releaseTermForPlan } from "@/lib/payments/billing";
 import { MP_PERCENT_RATE, MP_PERCENT_SCALE, RELEASE_TERMS } from "@/lib/payments/fees";
 import { cop } from "@/lib/format";
+import { PlanLimitDialog } from "@/components/plan/PlanLimitDialog";
+import type { PlanId } from "@/lib/payments/billing";
 
 const PRESET_CHARGES = [3, 6, 12, 24];
 const FIELD = "mt-1 w-full min-h-12 rounded-xl border border-[#C9C2E8] bg-white px-3 py-2.5 text-base outline-none focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/20 aria-[invalid=true]:border-red-400";
 const dots = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
-export function LinkForm({ merchantName }: { merchantName: string }) {
+export function LinkForm({ merchantName, planId }: { merchantName: string; planId: PlanId }) {
   const [state, action, pending] = useActionState<LinkFormState, FormData>(createLinkAction, {});
+  // Cada envío bloqueado devuelve un estado nuevo: el diálogo se abre de nuevo aunque se haya cerrado antes.
+  const [dismissed, setDismissed] = useState<LinkFormState | null>(null);
+  const limitOpen = Boolean(state.planHref) && dismissed !== state;
   const v = state.values ?? {};
   const [title, setTitle] = useState(v.title ?? "");
   const [description, setDescription] = useState(v.description ?? "");
@@ -49,6 +54,7 @@ export function LinkForm({ merchantName }: { merchantName: string }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-5 lg:gap-5">
+      <PlanLimitDialog open={limitOpen} onClose={() => setDismissed(state)} planId={planId} context="create" />
       <form id="link-form" action={action} noValidate className="space-y-5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#D9D3F0] sm:p-5 lg:col-span-3">
         <AuthField label="¿Qué estás cobrando?" name="title" required maxLength={TITLE_MAX} value={title}
           onChange={(e) => setTitle(e.target.value)} placeholder="Plan mensual de asesoría" error={fe.title} />
