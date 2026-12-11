@@ -1,6 +1,7 @@
 // Reglas de métricas del dashboard (docs/SPEC.md §3, A-06 / B-04). Funciones puras: sin
 // localStorage ni red, para poder probarlas y reutilizarlas con datos de la demo o de Postgres.
 import type { RangeKey, Transaction, TxMethod } from "./demo";
+import { isReversal, netContribution } from "./netting.ts";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -22,19 +23,39 @@ export function filterByRange(txs: Transaction[], range: RangeKey, now: Date = n
   });
 }
 
+/**
+ * KPIs del periodo (A-06, B-25). Ingresos = recibidas aprobadas (bruto); Comisiones y retenciones = lo
+ * que Mercado Pago descontó de ellas; Reembolsos = reembolsos y contracargos del periodo (restan en la
+ * fecha del reverso, aunque el cobro sea de otro periodo); Neto = Ingresos − Enviado − Comisiones −
+ * Retenciones − Reembolsos, conserva el signo y coincide con la suma de `netContribution` de las filas.
+ * Sin comisiones ni reversos (cuenta demo) los resultados son los de siempre.
+ */
 export function summarize(txs: Transaction[]) {
-  const ok = txs.filter((t) => t.status === "aprobada");
+  const reversals = txs.filter(isReversal);
+  const charges = txs.filter((t) => !isReversal(t)); // `count`, aprobación y ticket cuentan cobros y envíos, no reversos
+  const ok = charges.filter((t) => t.status === "aprobada");
   const received = ok.filter((t) => t.type === "recibida");
   const inflow = received.reduce((a, t) => a + t.amount, 0);
   const outflow = ok.filter((t) => t.type === "enviada").reduce((a, t) => a + t.amount, 0);
+  const fees = received.reduce((a, t) => a + (t.fee ?? 0), 0);
+  const withholdings = received.reduce((a, t) => a + (t.withholding ?? 0), 0);
+  const reversed = reversals.reduce((a, t) => a + t.amount, 0);
   return {
     inflow,
     outflow,
-    net: inflow - outflow, // conserva el signo
-    count: txs.length,
-    approval: txs.length ? (ok.length / txs.length) * 100 : 0,
+    fees,
+    withholdings,
+    reversed,
+    net: inflow - outflow - fees - withholdings - reversed, // conserva el signo
+    count: charges.length,
+    approval: charges.length ? (ok.length / charges.length) * 100 : 0,
     ticket: received.length ? inflow / received.length : 0,
   };
+}
+
+/** Neto de un conjunto de filas sumando lo que aporta cada una: debe ser igual a `summarize(txs).net`. */
+export function sumNet(txs: Transaction[]): number {
+  return txs.reduce((a, t) => a + netContribution(t), 0);
 }
 
 function bucketKey(ms: number, range: RangeKey): string {

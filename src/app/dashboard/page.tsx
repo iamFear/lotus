@@ -13,12 +13,14 @@ import {
   getSessionUser, logoutLocal, loadDemoTransactions,
 } from "@/lib/demo";
 import { filterByRange, summarize, groupForChart, byMethod } from "@/lib/metrics";
+import { chargeNet, hasBreakdown, isReversal, reversalLabel } from "@/lib/netting";
 import { loadRemoteTransactions } from "@/lib/transactions";
 import { getSupabaseBrowser } from "@/lib/supabaseClient";
 import { signOutAction } from "@/app/auth/actions";
 import { cop, copCompact, dayKey, dayLabel, num, pct, shortDate, timeOnly } from "@/lib/format";
 import { AppShell } from "@/components/dashboard/AppShell";
 import { DashboardSkeleton, ShellSkeleton } from "@/components/dashboard/Skeleton";
+import { ChargeDetail, SandboxPill } from "@/components/dashboard/ChargeDetail";
 
 const RANGES: { key: RangeKey; label: string; desc: string }[] = [
   { key: "dia", label: "Día", desc: "últimas 24 horas" },
@@ -52,6 +54,7 @@ export default function DashboardPage() {
   const [page, setPage] = useState(1);
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [detail, setDetail] = useState<Transaction | null>(null);
   // Un único corte `ahora` por cálculo: KPIs, gráficos y tabla usan el mismo (A-06).
   const [now, setNow] = useState(() => new Date());
   const perPage = 12;
@@ -109,13 +112,14 @@ export default function DashboardPage() {
   const summary = useMemo(() => summarize(filtered), [filtered]);
   const chartData = useMemo(() => groupForChart(filtered, range, now), [filtered, range, now]);
   const methods = useMemo(() => byMethod(filtered), [filtered]);
+  const byId = useMemo(() => new Map(txs.map((t) => [t.id, t])), [txs]);
 
   const searched = useMemo(() => {
     const s = q.trim().toLowerCase();
     // `txs` ya viene ordenado (más reciente primero) desde la carga: no se reordena en cada tecla.
     if (!s) return filtered;
     return filtered.filter((t) =>
-      [t.customer, t.description, t.method, t.status, String(t.amount)].join(" ").toLowerCase().includes(s)
+      [t.customer, t.description, t.method, t.status, t.kind ?? "", t.sandbox ? "sandbox" : "", String(t.amount)].join(" ").toLowerCase().includes(s)
     );
   }, [filtered, q]);
 
@@ -134,6 +138,20 @@ export default function DashboardPage() {
   const rangeInfo = RANGES.find((r) => r.key === range)!;
   const isEmptyAccount = !user.demo && !loading && txs.length === 0;
   const netNegative = summary.net < 0;
+  const costs = summary.fees + summary.withholdings;
+  const kpis: [string, number, string][] = [
+    ["Ingresos", summary.inflow, "text-[#5B21B6]"],
+    ...(!user.demo ? [["Comisiones y retenciones", costs, ""] as [string, number, string]] : []),
+    ...(user.demo || summary.outflow > 0 ? [["Enviado", summary.outflow, ""] as [string, number, string]] : []),
+    ...(summary.reversed > 0 ? [["Reembolsos y contracargos", summary.reversed, ""] as [string, number, string]] : []),
+  ];
+  const barRows = [
+    { name: "Recibidas", total: summary.inflow, color: "#7C3AED" },
+    ...(summary.outflow > 0 || user.demo ? [{ name: "Enviadas", total: summary.outflow, color: "#A78BFA" }] : []),
+    ...(costs > 0 ? [{ name: "Comisiones", total: costs, color: "#FFB020" }] : []),
+    ...(summary.reversed > 0 ? [{ name: "Reembolsos", total: summary.reversed, color: "#38BDF8" }] : []),
+    { name: "Neto", total: summary.net, color: netNegative ? "#DC2626" : "#4C1D95" }, // conserva el signo
+  ];
   const firstName = user.name.trim();
 
   const actions = (
@@ -203,14 +221,12 @@ export default function DashboardPage() {
               </p>
               <p className="mt-0.5 text-xs text-slate-700">{num(summary.count)} transacciones · {rangeInfo.desc}</p>
               <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-[#EEE9FB] pt-3">
-                <div className="min-w-0">
-                  <dt className="text-xs font-semibold text-slate-700">Ingresos</dt>
-                  <dd className="whitespace-nowrap text-base font-bold tabular-nums text-[#5B21B6] sm:text-lg">{cop(summary.inflow)}</dd>
-                </div>
-                <div className="min-w-0">
-                  <dt className="text-xs font-semibold text-slate-700">Enviado</dt>
-                  <dd className="whitespace-nowrap text-base font-bold tabular-nums sm:text-lg">{cop(summary.outflow)}</dd>
-                </div>
+                {kpis.map(([label, value, tone]) => (
+                  <div key={label} className="min-w-0">
+                    <dt className="text-xs font-semibold text-slate-700">{label}</dt>
+                    <dd className={`whitespace-nowrap text-base font-bold tabular-nums sm:text-lg ${tone}`}>{cop(value)}</dd>
+                  </div>
+                ))}
               </dl>
             </section>
             {[
@@ -290,15 +306,11 @@ export default function DashboardPage() {
               </div>
 
               <section className={`${CARD} p-4`}>
-                <h2 className="font-bold">Recibidas vs enviadas (aprobadas)</h2>
+                <h2 className="font-bold">Recibidas, comisiones y neto (aprobadas)</h2>
                 <div className="mt-2 h-44 md:h-52">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
-                      data={[
-                        { name: "Recibidas", total: summary.inflow },
-                        { name: "Enviadas", total: summary.outflow },
-                        { name: "Neto", total: summary.net }, // conserva el signo
-                      ]}
+                      data={barRows}
                       margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F7" vertical={false} />
@@ -307,8 +319,8 @@ export default function DashboardPage() {
                       <Tooltip formatter={(v) => [cop(Number(v)), "Total"]} />
                       <ReferenceLine y={0} stroke="#94A3B8" />
                       <Bar dataKey="total" radius={[8, 8, 0, 0]}>
-                        {["#7C3AED", "#A78BFA", netNegative ? "#DC2626" : "#4C1D95"].map((c) => (
-                          <Cell key={c} fill={c} />
+                        {barRows.map((r) => (
+                          <Cell key={r.name} fill={r.color} />
                         ))}
                       </Bar>
                     </BarChart>
@@ -331,27 +343,44 @@ export default function DashboardPage() {
                       <ul className="divide-y divide-[#EEE9FB]">
                   {g.rows.map((t) => {
                     const incoming = t.type === "recibida";
-                    return (
-                      <li key={t.id} className="flex items-start gap-3 px-4 py-3">
+                    const net = chargeNet(t);
+                    const reversal = isReversal(t);
+                    const inner = (
+                      <>
                         <span aria-hidden="true" className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${incoming ? "bg-[#EDE9FE] text-[#5B21B6]" : "bg-slate-100 text-slate-700"}`}>
                           {incoming ? <ArrowDownLeft className="h-5 w-5" /> : <ArrowUpRight className="h-5 w-5" />}
                         </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-bold">{t.customer}</p>
-                          <p className="truncate text-sm text-slate-700">{t.description}</p>
-                          <p className="truncate text-xs text-slate-600">{t.method} · {timeOnly(t.date)}</p>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          <p className={`whitespace-nowrap font-bold tabular-nums ${incoming ? "text-[#131022]" : "text-slate-700"}`}>
-                            <span className="sr-only">{incoming ? "Recibida: " : "Enviada: "}</span>{incoming ? "+" : "−"}{cop(t.amount)}
-                          </p>
-                          <div className="mt-1 flex flex-wrap justify-end gap-1">
-                            {t.status !== "aprobada" && (
+                        <span className="block min-w-0 flex-1">
+                          <span className="block truncate font-bold">{t.customer}</span>
+                          <span className="block truncate text-sm text-slate-700">{t.description}</span>
+                          <span className="block truncate text-xs text-slate-600">{t.method} · {timeOnly(t.date)}</span>
+                        </span>
+                        <span className="block shrink-0 text-right">
+                          <span className={`block whitespace-nowrap font-bold tabular-nums ${incoming ? "text-[#131022]" : "text-slate-700"}`}>
+                            <span className="sr-only">{reversal ? "Devuelta: " : incoming ? "Recibida: " : "Enviada: "}</span>{incoming ? "+" : "−"}{cop(t.amount)}
+                          </span>
+                          {net && <span className="block whitespace-nowrap text-xs font-semibold tabular-nums text-[#5B21B6]">Neto {cop(net.net)}</span>}
+                          <span className="mt-1 flex flex-wrap justify-end gap-1">
+                            {reversal ? (
+                              <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_PILL.reembolso}`}>{reversalLabel(t, t.parentId ? byId.get(t.parentId) : undefined)}</span>
+                            ) : t.status !== "aprobada" && (
                               <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_PILL[t.status] ?? "bg-slate-100 text-slate-700"}`}>{t.status}</span>
                             )}
-                            {t.source === "mock" && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800">prueba</span>}
-                          </div>
-                        </div>
+                            {t.sandbox && <SandboxPill />}
+                          </span>
+                        </span>
+                      </>
+                    );
+                    return (
+                      <li key={t.id}>
+                        {net ? (
+                          <button type="button" onClick={() => setDetail(t)} aria-haspopup="dialog" aria-label={`Ver el neto del cobro de ${t.customer}`}
+                            className="flex min-h-11 w-full items-start gap-3 px-4 py-3 text-left hover:bg-[#F5F3FF]">
+                            {inner}
+                          </button>
+                        ) : (
+                          <div className="flex items-start gap-3 px-4 py-3">{inner}</div>
+                        )}
                       </li>
                     );
                   })}
@@ -365,7 +394,7 @@ export default function DashboardPage() {
 
                 {/* Escritorio: tabla */}
                 <div className="nice-scroll hidden overflow-x-auto md:block">
-                  <table className="w-full min-w-[760px] text-sm">
+                  <table className="w-full min-w-[860px] text-sm">
                     <thead>
                       <tr className="bg-slate-50 text-left text-xs uppercase text-slate-700">
                         <th scope="col" className="px-4 py-2">Fecha</th>
@@ -374,25 +403,34 @@ export default function DashboardPage() {
                         <th scope="col" className="px-4 py-2">Tipo</th>
                         <th scope="col" className="px-4 py-2">Estado</th>
                         <th scope="col" className="px-4 py-2 text-right">Monto</th>
+                        <th scope="col" className="px-4 py-2 text-right">Neto</th>
                       </tr>
                     </thead>
                     <tbody>
                       {pageRows.map((t) => (
                         <tr key={t.id} className="border-t border-slate-100">
                           <td className="whitespace-nowrap px-4 py-2.5 text-slate-700">{shortDate(t.date)}</td>
-                          <td className="px-4 py-2.5"><span className="font-semibold">{t.customer}</span><span className="text-slate-700"> · {t.description}</span>{t.source === "mock" && <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800">prueba</span>}</td>
+                          <td className="px-4 py-2.5"><span className="font-semibold">{t.customer}</span><span className="text-slate-700"> · {t.description}</span>{t.sandbox && <SandboxPill className="ml-2" />}</td>
                           <td className="px-4 py-2.5"><span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold">{t.method}</span></td>
-                          <td className="px-4 py-2.5">{t.type === "recibida" ? <span className="font-bold text-[#5B21B6]">+ recibida</span> : <span className="text-slate-700">− enviada</span>}</td>
+                          <td className="px-4 py-2.5">{isReversal(t) ? <span className="text-slate-700">− {reversalLabel(t, t.parentId ? byId.get(t.parentId) : undefined).toLowerCase()}</span> : t.type === "recibida" ? <span className="font-bold text-[#5B21B6]">+ recibida</span> : <span className="text-slate-700">− enviada</span>}</td>
                           <td className="px-4 py-2.5">
                             <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${t.status === "aprobada" ? "bg-[#F5F3FF] text-[#5B21B6]" : STATUS_PILL[t.status] ?? "bg-slate-100 text-slate-700"}`}>{t.status}</span>
                           </td>
                           <td className={`whitespace-nowrap px-4 py-2.5 text-right font-bold tabular-nums ${t.type === "recibida" ? "text-[#131022]" : "text-slate-700"}`}>
                             {t.type === "recibida" ? "+" : "−"}{cop(t.amount)}
                           </td>
+                          <td className="whitespace-nowrap px-4 py-1 text-right tabular-nums">
+                            {hasBreakdown(t) ? (
+                              <button type="button" onClick={() => setDetail(t)} aria-haspopup="dialog" aria-label={`Ver el neto del cobro de ${t.customer}: ${cop(chargeNet(t)?.net ?? 0)}`}
+                                className="min-h-11 rounded-lg px-3 font-bold text-[#5B21B6] underline decoration-[#C9C2E8] underline-offset-4 hover:bg-[#F5F3FF]">
+                                {cop(chargeNet(t)?.net ?? 0)}
+                              </button>
+                            ) : <span className="text-slate-600">—</span>}
+                          </td>
                         </tr>
                       ))}
                       {pageRows.length === 0 && (
-                        <tr><td colSpan={6} className="px-4 py-10 text-center text-slate-700">Sin resultados para este filtro.</td></tr>
+                        <tr><td colSpan={7} className="px-4 py-10 text-center text-slate-700">Sin resultados para este filtro.</td></tr>
                       )}
                     </tbody>
                   </table>
@@ -412,6 +450,7 @@ export default function DashboardPage() {
           )}
         </>
       )}
+      {detail && <ChargeDetail tx={detail} onClose={() => setDetail(null)} />}
     </AppShell>
   );
 }

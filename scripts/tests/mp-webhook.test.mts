@@ -32,6 +32,7 @@ function makeStore(subs: Partial<SubscriptionRow>[] = [{}]) {
   }
   const charges: { ref: string; status: string; sub: string; fee: number; wh: number; paidAt: string | null }[] = [];
   const transactions: string[] = [];
+  const details: { providerRef: string; mpNetCop: number | null; releaseAt: string | null; sandbox: boolean }[] = [];
   const states: SyncState[] = [];
   const touched: string[] = [];
   const tick = () => Promise.resolve(); // cede el turno: simula la concurrencia entre solicitudes
@@ -75,6 +76,7 @@ function makeStore(subs: Partial<SubscriptionRow>[] = [{}]) {
       if (a.status === "aprobada") { sub.charges_paid++; transactions.push(a.providerRef); }
       return { chargeId: a.providerRef, created: true };
     },
+    async setChargeDetails(a) { details.push(a); },
     async syncState(id, state) {
       await tick();
       states.push(state);
@@ -85,7 +87,7 @@ function makeStore(subs: Partial<SubscriptionRow>[] = [{}]) {
       return false;
     },
   };
-  return { store, events, subscriptions, charges, transactions, states, touched };
+  return { store, events, subscriptions, charges, transactions, states, touched, details };
 }
 
 // ---------- lector de Mercado Pago simulado ----------
@@ -478,4 +480,30 @@ test("cifras: usa la comisión real si es coherente; si no, la estimación y ret
   assert.ok(noDetails.feeCop > 0 && noDetails.feeCop < 50_000);
   const absurd = chargeFigures(1_600, approved({ charges_details: [{ type: "fee", amounts: { original: 5_000 }, accounts: { from: "collector" } }] }));
   assert.equal(absurd.withholdingCop, 0);
+});
+
+test("MP-05: el aviso aprobado guarda neto informado, fecha de disponibilidad y marca sandbox; un dato incoherente queda nulo", async () => {
+  const s = makeStore();
+  const ok = makeReader({ payments: { "987": approved({ money_release_date: "2026-12-23T10:00:00.000-05:00", transaction_details: { net_received_amount: 46_131 } }) } });
+  await deliver(signedRequest(), deps(s, ok, { sandbox: () => true }));
+  assert.deepEqual(s.details, [{ providerRef: "987", mpNetCop: 46_131, releaseAt: "2026-12-23T15:00:00.000Z", sandbox: true }]);
+
+  const s2 = makeStore();
+  const bad = makeReader({ payments: { "987": approved({ money_release_date: "no es fecha", transaction_details: { net_received_amount: 999_999 } }) } });
+  await deliver(signedRequest(), deps(s2, bad, { sandbox: () => false }));
+  assert.deepEqual(s2.details, [{ providerRef: "987", mpNetCop: null, releaseAt: null, sandbox: false }], "neto mayor al monto y fecha inválida no se guardan");
+});
+
+test("MP-05: un fallo al guardar el detalle no deja el aviso en error ni pierde el cobro", async () => {
+  const s = makeStore();
+  s.store.setChargeDetails = async () => { throw new Error("la función aún no existe"); };
+  await deliver(signedRequest(), deps(s, makeReader()));
+  assert.equal(s.events[0].status, "procesado");
+  assert.equal(s.charges.length, 1);
+});
+
+test("MP-05: un pago rechazado no guarda detalle", async () => {
+  const s = makeStore();
+  await deliver(signedRequest(), deps(s, makeReader({ payments: { "987": approved({ status: "rejected" }) } })));
+  assert.deepEqual(s.details, []);
 });

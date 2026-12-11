@@ -165,5 +165,16 @@ export async function subscribeToLink(slug: string, input: CheckoutInput): Promi
       error: "Recibimos tu solicitud pero no pudimos terminar de registrarla. Si ves un cobro de tu tarjeta, no vuelvas a pagar: lo confirmaremos en unos minutos.",
     };
   }
+  if (first) {
+    // MP-05: neto que informó la pasarela, fecha de disponibilidad y marca de prueba. Es complementario: si
+    // falla (o la migración aún no está), el cobro ya quedó bien registrado y el aviso de Mercado Pago lo repite.
+    await admin.rpc("lotus_set_charge_details", {
+      p_provider: provider.id,
+      p_provider_ref: first.chargeRef,
+      p_mp_net_cop: first.mpNetCop ?? null,
+      p_money_release_at: first.releaseAt ?? null,
+      p_sandbox: provider.sandbox,
+    }).then(() => undefined, () => undefined);
+  }
   return { ok: true, token: manage.token, pending: !first };
 }

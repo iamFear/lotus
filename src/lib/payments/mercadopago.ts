@@ -96,6 +96,30 @@ export interface MpPayment {
   status?: string;
   status_detail?: string;
   charges_details?: { type?: string; amounts?: { original?: number; refunded?: number }; accounts?: { from?: string } }[];
+  /** Fecha prevista en que el dinero queda disponible (`money_release_date`), ISO con zona. */
+  money_release_date?: string | null;
+  transaction_details?: { net_received_amount?: number };
+}
+
+/** true salvo `MP_SANDBOX=false`: la misma regla que usa el adaptador. No es un secreto. */
+export function mpSandboxFromEnv(): boolean {
+  return (process.env.MP_SANDBOX ?? "true").trim().toLowerCase() !== "false";
+}
+
+/**
+ * Neto informado por la pasarela y fecha de disponibilidad del dinero. null en cada campo = no vino o no
+ * es coherente (el neto debe ser un entero entre 0 y el monto; la fecha, una fecha válida). Nunca lanza.
+ * Contrato: `money_release_date` y `transaction_details.net_received_amount` son los campos del pago de
+ * Mercado Pago; el reporte de liberaciones confirma que la fecha existe y que la comisión incluye IVA. El IVA
+ * no viene desglosado, así que no se lee: se deriva (src/lib/netting.ts).
+ */
+export function paymentSettlement(payment: MpPayment, amountCop: number): { mpNetCop: number | null; releaseAt: string | null } {
+  const net = payment.transaction_details?.net_received_amount;
+  const mpNetCop = typeof net === "number" && Number.isFinite(net) && net >= 0 && Math.round(net) <= amountCop
+    ? Math.round(net) : null;
+  const raw = payment.money_release_date;
+  const ms = typeof raw === "string" ? Date.parse(raw) : NaN;
+  return { mpNetCop, releaseAt: Number.isFinite(ms) ? new Date(ms).toISOString() : null };
 }
 
 /** Comisión y retenciones que pagó el cobrador (Lotus) según `charges_details`. null = no vinieron. */
@@ -226,7 +250,7 @@ export const mercadoPagoReader: MercadoPagoReader = createMercadoPagoReader();
 
 export function createMercadoPagoProvider(opts: MercadoPagoOptions = {}): PaymentProvider {
   const getToken = opts.accessToken ?? (() => process.env.MP_ACCESS_TOKEN);
-  const isSandbox = opts.sandbox ?? (() => (process.env.MP_SANDBOX ?? "true").trim().toLowerCase() !== "false");
+  const isSandbox = opts.sandbox ?? mpSandboxFromEnv;
   const doFetch = opts.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const now = opts.now ?? (() => new Date());
@@ -316,9 +340,12 @@ export function createMercadoPagoProvider(opts: MercadoPagoOptions = {}): Paymen
       if (!payment || payment.id === undefined) return { status: "pending", providerRef: sub.id };
       if (payment.status === "approved") {
         const real = sumCharges(payment);
+        const settle = paymentSettlement(payment, input.amountCop);
         return {
           status: "approved", providerRef: sub.id, chargeRef: String(payment.id),
           ...(real ? { feeCop: real.feeCop, withholdingCop: real.withholdingCop } : {}),
+          ...(settle.mpNetCop !== null ? { mpNetCop: settle.mpNetCop } : {}),
+          ...(settle.releaseAt ? { releaseAt: settle.releaseAt } : {}),
         };
       }
       if (payment.status === "rejected" || payment.status === "cancelled") {
