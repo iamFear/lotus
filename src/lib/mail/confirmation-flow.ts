@@ -7,7 +7,8 @@
 //  * Un solo correo por suscripción: el reclamo atómico vive en la base (lotus_claim_confirmation_email).
 import { buildConfirmationEmail } from "./confirmation.ts";
 import { resolveDestination, type MailConfig } from "./destination.ts";
-import { maskEmail, type EmailMessage, type SendResult } from "./resend.ts";
+import type { EmailMessage, SendResult } from "./resend.ts";
+import { safeLog } from "../security/log.ts";
 import { isFrequency } from "../links/model.ts";
 
 /** Lo que se sabe de la suscripción ANTES de reclamar el envío. */
@@ -62,7 +63,7 @@ export type ConfirmationOutcome =
 export const idempotencyKeyFor = (subscriptionId: string) => `confirmacion-suscripcion/${subscriptionId}`;
 
 export async function runConfirmation(subscriptionId: string, ports: ConfirmationPorts): Promise<ConfirmationOutcome> {
-  const log = ports.log ?? ((m: string) => console.warn(m));
+  const log = ports.log ?? ((m: string) => safeLog("correo-confirmacion", m));
   let claimed = false;
   try {
     // 1) Sin reclamar nada: ¿se enviaría? (sin llave, sandbox sin redirección, sin enlace → se omite sin gastar intentos).
@@ -106,11 +107,12 @@ export async function runConfirmation(subscriptionId: string, ports: Confirmatio
       return { status: "enviado" };
     }
     await ports.store.finish(subscriptionId, false, true);
-    log(`[correo-confirmacion] suscripción ${subscriptionId} → ${maskEmail(dest.to)}: ${res.reason}${res.retryable ? " (se reintenta)" : ""}`);
+    // Solo código y id interno: ni el correo (ni enmascarado) ni el cuerpo de la respuesta de Resend.
+    log(`${res.reason}${res.retryable ? ":se_reintenta" : ""}:suscripcion:${subscriptionId}`);
     return res.retryable ? { status: "reintentable", reason: res.reason } : { status: "fallido", reason: res.reason };
   } catch {
     // Nunca se propaga: ni el mensaje del error (podría traer datos personales) ni la pila.
-    try { log(`[correo-confirmacion] suscripción ${subscriptionId}: error interno`); } catch { /* nada */ }
+    try { log(`error_interno:suscripcion:${subscriptionId}`); } catch { /* nada */ }
     if (claimed) await ports.store.finish(subscriptionId, false, true).catch(() => undefined);
     return { status: "error" };
   }

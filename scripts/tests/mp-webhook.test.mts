@@ -195,6 +195,26 @@ test("webhook con notification_url por objeto: parámetros extra en la URL no ca
   assert.deepEqual(r2.calls, []);
 });
 
+// ================= límite de intentos (B-27 b) =================
+test("límite: con firma válida pero excedido responde 429 con Retry-After y no guarda ni consulta nada", async () => {
+  const s = makeStore(); const r = makeReader();
+  const res = await receiveWebhook(signedRequest(), { ...deps(s, r), limiter: async () => ({ allowed: false, retryAfter: 17 }) });
+  assert.equal(res.status, 429);
+  assert.equal(res.retryAfter, 17);
+  assert.equal(res.work, undefined);
+  assert.deepEqual(s.touched, []);
+  assert.deepEqual(r.calls, []);
+});
+
+test("límite: dentro del tope, o con el contador roto (falla abierta), el aviso firmado se procesa normal", async () => {
+  for (const limiter of [async () => ({ allowed: true, retryAfter: 0 }), async (): Promise<{ allowed: boolean; retryAfter: number }> => { throw new Error("base caída"); }]) {
+    const s = makeStore(); const r = makeReader();
+    const res = await receiveWebhook(signedRequest(), { ...deps(s, r), limiter });
+    assert.equal(res.status, 200);
+    assert.equal(s.events.length, 1);
+  }
+});
+
 // ================= recepción y procesamiento =================
 test("webhook válido: 200 enseguida, se guarda crudo y after() registra UNA cuota con las cifras reales", async () => {
   const s = makeStore(); const r = makeReader();

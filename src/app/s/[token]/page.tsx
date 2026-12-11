@@ -6,6 +6,8 @@ import { loadByToken, retryCancelByToken } from "@/lib/checkout/manage";
 import { buildSchedule, summarizeTerms } from "@/lib/links/model";
 import { getPaymentProvider } from "@/lib/payments";
 import { cop, dayDate, longDate } from "@/lib/format";
+import { guardRate, RATE_LIMIT_MESSAGE } from "@/lib/security/guard";
+import { isWellFormedToken } from "@/lib/payments/tokens";
 import { cancelMySubscriptionAction } from "./actions";
 
 // El token vive en la URL: nada de Referer hacia terceros ni indexación.
@@ -17,9 +19,23 @@ export const metadata: Metadata = {
 
 export default async function ManageSubscriptionPage({
   params, searchParams,
-}: { params: Promise<{ token: string }>; searchParams: Promise<{ nueva?: string }> }) {
+}: { params: Promise<{ token: string }>; searchParams: Promise<{ nueva?: string; limite?: string }> }) {
   const { token } = await params;
-  const { nueva } = await searchParams;
+  const { nueva, limite } = await searchParams;
+  // B-27 (b): por IP y por token, antes de consultar la base. Un token mal formado no cuenta (no toca la base).
+  if (isWellFormedToken(token)) {
+    const rate = await guardRate("manageView", { token });
+    if (!rate.allowed) {
+      return (
+        <div className="min-h-dvh bg-[#ECE9F7] px-4 py-8">
+          <div className="mx-auto max-w-2xl space-y-4">
+            <Brand />
+            <p role="alert" className="rounded-2xl bg-amber-50 p-4 font-semibold text-amber-900 ring-1 ring-amber-200">{RATE_LIMIT_MESSAGE}</p>
+          </div>
+        </div>
+      );
+    }
+  }
   await retryCancelByToken(token); // B-21: reintenta una cancelación que el proveedor no había confirmado
   const sub = await loadByToken(token);
   if (!sub) notFound();
@@ -34,6 +50,10 @@ export default async function ManageSubscriptionPage({
     <div className="min-h-dvh bg-[#ECE9F7] px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-3 sm:py-8">
       <div className="mx-auto max-w-2xl space-y-4">
         <Brand />
+
+        {limite && (
+          <p role="alert" className="rounded-2xl bg-amber-50 p-4 font-semibold text-amber-900 ring-1 ring-amber-200">{RATE_LIMIT_MESSAGE}</p>
+        )}
 
         {nueva && sub.status === "activa" && (
           <div role="status" className="rounded-2xl bg-emerald-50 p-4 text-emerald-900 ring-1 ring-emerald-200">

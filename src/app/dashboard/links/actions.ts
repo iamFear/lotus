@@ -10,6 +10,7 @@ import { merchantMayActivateLinks } from "@/lib/payouts/server";
 import { countActiveLinks, loadMerchantPlan } from "@/lib/plan/server";
 import { decideNewLink, LINK_LIMIT_MESSAGE, PLAN_PAGE } from "@/lib/plan/limits";
 import { getPlan } from "@/lib/payments/billing";
+import { isPlanLinkLimitError } from "@/lib/plan/effective";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const NEEDS_PAYOUT_ACCOUNT = "Antes de activar links registra tus datos de liquidación en Ajustes: ahí te enviaremos tu dinero.";
@@ -67,6 +68,8 @@ export async function createLinkAction(_prev: LinkFormState, form: FormData): Pr
       revalidatePath("/dashboard/links");
       redirect(`/dashboard/links/${data.id}?nuevo=1`);
     }
+    // B-27 (c): la base rechazó el alta por el tope del plan (otro envío simultáneo ganó la carrera): mismo diálogo.
+    if (isPlanLinkLimitError(error)) return { values, error: LINK_LIMIT_MESSAGE, planHref: PLAN_PAGE };
     if (error.code !== "23505") return { values, error: "No pudimos crear el link. Revisa los datos e inténtalo de nuevo." };
   }
   return { values, error: "No pudimos crear el link. Inténtalo de nuevo." };
@@ -88,7 +91,8 @@ export async function setLinkStatusAction(form: FormData): Promise<void> {
       if (blocked) redirect(`/dashboard/links?limite=${blocked.planHref ? "links" : "error"}`);
     }
   }
-  await sb.from("payment_links").update({ status }).eq("id", id); // RLS: solo los suyos
+  const { error: statusError } = await sb.from("payment_links").update({ status }).eq("id", id); // RLS: solo los suyos
+  if (isPlanLinkLimitError(statusError)) redirect("/dashboard/links?limite=links"); // B-27 (c): tope aplicado por la base
   revalidatePath("/dashboard/links");
   revalidatePath(`/dashboard/links/${id}`);
 }
@@ -139,6 +143,7 @@ export async function duplicateLinkAction(form: FormData): Promise<void> {
     })
     .select("id")
     .single();
+  if (isPlanLinkLimitError(error)) redirect("/dashboard/links?limite=links"); // B-27 (c)
   if (error) return;
   revalidatePath("/dashboard/links");
   redirect(`/dashboard/links/${data.id}`);

@@ -296,15 +296,15 @@ test("flujo: si otro proceso ya reclamó o ya se envió, no se manda un segundo 
   assert.equal(h.sent.length, 0);
 });
 
-test("flujo: un fallo de envío no lanza, libera el reclamo con intento contado y no revela el correo completo", async () => {
+test("flujo: un fallo de envío no lanza, libera el reclamo con intento contado y no registra el correo (ni enmascarado)", async () => {
   for (const mode of ["retryable", "fatal"] as const) {
     const h = harness({ send: mode });
     const out = await runConfirmation(SUB, h.ports);
     assert.equal(out.status, mode === "retryable" ? "reintentable" : "fallido");
     assert.deepEqual(h.calls.slice(-1), ["finish:false:true"]);
     const logged = h.logs.join("\n");
-    assert.ok(logged.includes("a***@correo.co"));
-    assert.ok(!logged.includes("ana@correo.co") && !logged.includes(KEY));
+    assert.ok(logged.includes(`suscripcion:${SUB}`), "el registro lleva el id interno");
+    assert.ok(!logged.includes("@") && !logged.includes("ana@correo.co") && !logged.includes(KEY), "ni el correo, ni enmascarado");
   }
 });
 

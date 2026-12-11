@@ -17,6 +17,7 @@ import { chargeBreakdown, type PlanId } from "./billing.ts";
 import { MpHttpError, sumCharges } from "./mercadopago.ts";
 import { mpSandboxFromEnv, paymentSettlement, type MercadoPagoReader, type MpPaymentDetail } from "./mercadopago.ts";
 import { verifyMercadoPagoSignature } from "./mp-signature.ts";
+import { safeLog } from "../security/log.ts";
 
 export const PROVIDER = "mercadopago";
 export const SUPPORTED_TOPICS = ["subscription_preapproval", "subscription_authorized_payment", "payment"] as const;
@@ -109,6 +110,8 @@ export interface WebhookRequest {
 export interface WebhookResponse {
   status: number;
   body: { ok: boolean; motivo?: string };
+  /** Segundos de espera para la cabecera `Retry-After` cuando el estado es 429. */
+  retryAfter?: number;
   /** Trabajo para después de responder (`after()`). */
   work?: () => Promise<void>;
 }
@@ -120,9 +123,19 @@ const sha256Short = (text: string) => createHash("sha256").update(text).digest("
 
 export async function receiveWebhook(
   req: WebhookRequest,
-  deps: Deps & { secret: string | undefined; log?: (msg: string) => void },
+  deps: Deps & {
+    secret: string | undefined;
+    log?: (msg: string) => void;
+    /**
+     * B-27 (b): límite de intentos, consultado SOLO tras verificar la firma. Un aviso sin firma válida ya se rechaza con
+     * 401 sin tocar la base (cuesta un HMAC), así que contarlo costaría más que dejarlo pasar; y un aviso legítimo de
+     * Mercado Pago nunca debe toparse con un límite pensado para tráfico anónimo. Si se excede: 429 con `Retry-After`
+     * (Mercado Pago reintenta), sin guardar nada.
+     */
+    limiter?: () => Promise<{ allowed: boolean; retryAfter: number }>;
+  },
 ): Promise<WebhookResponse> {
-  const log = deps.log ?? ((m: string) => console.warn(m));
+  const log = deps.log ?? ((m: string) => safeLog("mp-webhook", m));
   let body: Notification | null = null;
   try {
     const parsed: unknown = JSON.parse(req.rawBody);
@@ -139,8 +152,17 @@ export async function receiveWebhook(
     dataId, now: nowOf(deps),
   });
   if (!sig.ok) {
-    log(`[mp-webhook] firma rechazada: ${sig.reason}`);
+    log(`firma_rechazada:${sig.reason}`);
     return { status: 401, body: { ok: false, motivo: "firma" } };
+  }
+
+  if (deps.limiter) {
+    let verdict: { allowed: boolean; retryAfter: number } = { allowed: true, retryAfter: 0 };
+    try { verdict = await deps.limiter(); } catch { /* falla abierta: un contador roto no frena un aviso firmado */ }
+    if (!verdict.allowed) {
+      log("limite_excedido");
+      return { status: 429, body: { ok: false, motivo: "limite" }, retryAfter: Math.max(1, verdict.retryAfter) };
+    }
   }
 
   // 2) Forma del aviso.
@@ -167,7 +189,7 @@ export async function receiveWebhook(
     status: 200,
     body: { ok: true },
     work: async () => {
-      try { await processEvent(ev.id, deps); } catch { log("[mp-webhook] el procesamiento falló; queda para la conciliación"); }
+      try { await processEvent(ev.id, deps); } catch { log("procesamiento_fallido_queda_para_conciliacion"); }
     },
   };
 }
@@ -385,7 +407,7 @@ export async function reconcile(deps: Deps, opts: { maxSubscriptions?: number; m
       tally(await applyPreapproval(sub.provider_ref, deps, { receivedAt: null }));
     } catch (e) {
       out.errors++;
-      console.warn(`[mp-conciliacion] suscripción ${sub.id}: ${errorReason(e)}`);
+      safeLog("mp-conciliacion", errorReason(e), { suscripcion: sub.id });
     }
   }
   return out;
