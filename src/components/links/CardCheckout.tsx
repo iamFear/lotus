@@ -22,7 +22,7 @@ interface MercadoPagoInstance {
   bricks(): { create(name: "cardPayment", containerId: string, settings: unknown): Promise<BrickController> };
 }
 declare global {
-  interface Window { MercadoPago?: new (publicKey: string, options?: { locale?: string }) => MercadoPagoInstance }
+  interface Window { MercadoPago?: new (publicKey: string, options?: { locale?: string; deviceProfileCspNonce?: string }) => MercadoPagoInstance }
 }
 
 type Phase = "loading" | "ready" | "processing" | "confirming";
@@ -63,7 +63,9 @@ export function CardCheckout({ slug, amountCop, publicKey, sandbox }: { slug: st
     if (!sdkReady || !window.MercadoPago) return;
     let cancelled = false;
     let controller: BrickController | undefined;
-    const mp = new window.MercadoPago(publicKey, { locale: "es-CO" });
+    // La huella antifraude del SDK inyecta un script en línea: necesita el nonce de la CSP de este documento (B-27 a).
+    const nonce = document.querySelector<HTMLScriptElement>("script[nonce]")?.nonce;
+    const mp = new window.MercadoPago(publicKey, { locale: "es-CO", ...(nonce && { deviceProfileCspNonce: nonce }) });
     mp.bricks().create("cardPayment", CONTAINER_ID, {
       initialization: brickEmail ? { amount: amountCop, payer: { email: brickEmail } } : { amount: amountCop },
       customization: {
