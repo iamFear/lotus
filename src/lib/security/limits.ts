@@ -42,6 +42,10 @@ export const LIMITS = {
   webhook: {
     ip: { limit: 1200, windowSeconds: MIN },
   },
+  /** Reportes de violaciones de CSP: sin autenticación, solo se registran. */
+  cspReport: {
+    ip: { limit: 60, windowSeconds: 5 * MIN },
+  },
 } as const satisfies Record<string, Record<string, RateRule>>;
 
 export const RATE_LIMIT_MESSAGE = "Demasiados intentos. Intenta de nuevo en unos minutos.";

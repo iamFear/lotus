@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --no-warnings --experimental-strip-types --test scripts/tests/*.test.mts",
-    "test:sql": "node scripts/sql/migrations.test.mjs"
+    "test:sql": "node scripts/sql/migrations.test.mjs",
+    "test:secrets": "node --no-warnings --experimental-strip-types --test scripts/secrets/*.test.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
