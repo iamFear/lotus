@@ -6,6 +6,7 @@ import Script from "next/script";
 import { CalendarX, CircleAlert, CreditCard, Loader2, ShieldCheck } from "lucide-react";
 import { subscribeWithCardAction, type CardCheckoutResult } from "@/app/p/[slug]/actions";
 import { AuthField } from "@/components/AuthField";
+import { CheckoutLegalNote } from "@/components/legal/CheckoutLegalNote";
 import { normalizeEmail } from "@/lib/auth/validation";
 import type { PayerFieldErrors } from "@/lib/checkout/payer";
 import { cop } from "@/lib/format";
@@ -27,7 +28,7 @@ declare global {
 
 type Phase = "loading" | "ready" | "processing" | "confirming";
 
-export function CardCheckout({ slug, amountCop, publicKey, sandbox }: { slug: string; amountCop: number; publicKey: string; sandbox: boolean }) {
+export function CardCheckout({ slug, amountCop, merchantName, publicKey, sandbox }: { slug: string; amountCop: number; merchantName: string; publicKey: string; sandbox: boolean }) {
   const router = useRouter();
   const [sdkReady, setSdkReady] = useState(() => typeof window !== "undefined" && !!window.MercadoPago);
   const [brickReady, setBrickReady] = useState(false);
@@ -151,7 +152,7 @@ export function CardCheckout({ slug, amountCop, publicKey, sandbox }: { slug: st
       <AuthField label="Nombre completo" name="name" id="name" autoComplete="name" enterKeyHint="next" required value={values.name} onChange={set("name")} error={fieldErrors.name} disabled={busy} />
       <AuthField label="Correo" name="email" id="email" type="email" autoComplete="email" inputMode="email" enterKeyHint="next"
         autoCapitalize="none" autoCorrect="off" spellCheck={false} required value={values.email} onChange={set("email")} onBlur={syncBrickEmail} error={fieldErrors.email} disabled={busy}
-        hint={sandbox ? "En modo de prueba, el correo del comprador de prueba de Mercado Pago." : "Aquí te enviaremos el recibo de cada cuota."} />
+        hint={sandbox ? "En modo de prueba, el correo del comprador de prueba de Mercado Pago." : "Aquí te enviaremos la confirmación de tu primer pago."} />
       <AuthField label="Celular (opcional)" name="phone" id="phone" type="tel" autoComplete="tel" inputMode="tel" enterKeyHint="next" value={values.phone} onChange={set("phone")} error={fieldErrors.phone} disabled={busy}
         placeholder="300 123 4567" />
 
@@ -159,6 +160,8 @@ export function CardCheckout({ slug, amountCop, publicKey, sandbox }: { slug: st
       <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
         <label>No llenar este campo<input name="website" tabIndex={-1} autoComplete="off" value={values.website} onChange={set("website")} /></label>
       </div>
+
+      <CheckoutLegalNote merchantName={merchantName} gateway="mercadopago" />
 
       <div>
         <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl py-1.5 text-sm">

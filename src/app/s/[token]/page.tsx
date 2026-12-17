@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Brand } from "@/components/Brand";
+import { LegalLinks } from "@/components/legal/LegalLinks";
 import { StatusBadge } from "@/components/links/StatusBadge";
 import { loadByToken, retryCancelByToken } from "@/lib/checkout/manage";
 import { buildSchedule, summarizeTerms } from "@/lib/links/model";
@@ -145,6 +146,7 @@ export default async function ManageSubscriptionPage({
             </details>
           </section>
         )}
+        <LegalLinks className="justify-center" />
       </div>
     </div>
   );
