@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Script from "next/script";
-import { CalendarX, CircleAlert, Loader2, ShieldCheck } from "lucide-react";
+import { CalendarX, CircleAlert, CreditCard, Loader2, ShieldCheck } from "lucide-react";
 import { subscribeWithCardAction, type CardCheckoutResult } from "@/app/p/[slug]/actions";
 import { AuthField } from "@/components/AuthField";
 import { normalizeEmail } from "@/lib/auth/validation";
@@ -81,7 +81,8 @@ export function CardCheckout({ slug, amountCop, publicKey, sandbox }: { slug: st
             },
           },
         },
-        paymentMethods: { minInstallments: 1, maxInstallments: 1 },
+        // B-18: solo crédito; Suscripciones de Mercado Pago no lista débito en Colombia.
+        paymentMethods: { minInstallments: 1, maxInstallments: 1, types: { included: ["credit_card"] } },
       },
       callbacks: {
         onReady: () => { if (!cancelled) { setBrickReady(true); setPhase("ready"); } },
@@ -136,10 +137,14 @@ export function CardCheckout({ slug, amountCop, publicKey, sandbox }: { slug: st
     <div className="space-y-4">
       <Script src={SDK_URL} strategy="afterInteractive" onReady={() => setSdkReady(true)} onError={() => setLoadError(true)} />
 
+      <p className="flex items-start gap-2 rounded-xl bg-[#F5F3FF] p-3 text-sm font-semibold text-[#4C1D95]">
+        <CreditCard aria-hidden className="mt-0.5 size-4 shrink-0" /> <span>Por ahora solo aceptamos tarjeta de crédito.</span>
+      </p>
+
       {sandbox && (
         <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
           <p className="font-bold">Modo de prueba</p>
-          <p className="mt-0.5">Usa el correo del comprador de prueba y una tarjeta de prueba. No se hace ningún cobro real.</p>
+          <p className="mt-0.5">Usa el correo del comprador de prueba y una tarjeta de crédito de prueba. No se hace ningún cobro real.</p>
         </div>
       )}
 

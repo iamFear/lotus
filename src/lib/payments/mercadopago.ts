@@ -138,7 +138,7 @@ export function sumCharges(payment: MpPayment): { feeCop: number; withholdingCop
   return sawFee ? { feeCop: Math.round(fee), withholdingCop: Math.round(tax) } : null;
 }
 
-const CARD_REJECTED = "Tu tarjeta fue rechazada. Revisa los datos o prueba con otra tarjeta.";
+const CARD_REJECTED = "Tu tarjeta fue rechazada. Revisa los datos o prueba con otra tarjeta de crédito.";
 
 /** Traduce un 400 de Mercado Pago a un mensaje para el pagador; null = no es un rechazo del pagador (fallo técnico). */
 export function rejectionMessage(message: string, sandbox: boolean): string | null {
