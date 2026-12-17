@@ -4,6 +4,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Brand } from "@/components/Brand";
+import { LegalLinks } from "@/components/legal/LegalLinks";
 
 const plannedMethods = ["Tarjeta", "PSE", "Nequi", "Bre-B", "Daviplata", "Efecty"];
 
@@ -143,6 +144,7 @@ export default function Home() {
       <footer className="border-t border-[#D9D3F0] bg-white/50 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-5 text-sm text-slate-700 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>© {new Date().getFullYear()} Lotus · Beta: ningún cobro es real.</p>
+          <LegalLinks />
           <nav aria-label="Pie de página" className="flex gap-1">
             <Link href="/login" className="inline-flex min-h-11 items-center rounded-lg px-3 font-medium hover:text-[#5B21B6]">Entrar</Link>
             <Link href="/register" className="inline-flex min-h-11 items-center rounded-lg px-3 font-medium hover:text-[#5B21B6]">Crear cuenta</Link>

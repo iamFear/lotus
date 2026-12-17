@@ -7,6 +7,7 @@ import { signUpAction, type AuthState } from "@/app/auth/actions";
 import { AuthField } from "@/components/AuthField";
 import { Brand } from "@/components/Brand";
 import { CAPTCHA_ENABLED, CaptchaField } from "@/components/CaptchaField";
+import { LegalLinks } from "@/components/legal/LegalLinks";
 import { PasswordField } from "@/components/PasswordField";
 
 const SHELL = "flex min-h-dvh flex-col items-center justify-center gap-4 bg-[#ECE9F7] px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6";
@@ -74,6 +75,7 @@ export default function RegisterForm({ initialEmail }: { initialEmail: string })
           {pending ? "Creando…" : "Crear cuenta"}
         </button>
         <p className="mt-3 text-center text-sm text-slate-700">Tu cuenta empieza vacía: sin movimientos hasta que conectes tus cobros.</p>
+        <LegalLinks className="mt-1 justify-center" />
       </form>
     </div>
   );

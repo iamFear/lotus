@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { CircleAlert, Loader2, ShieldCheck, CalendarX } from "lucide-react";
 import { subscribeAction, type CheckoutState } from "@/app/p/[slug]/actions";
 import { AuthField } from "@/components/AuthField";
+import { CheckoutLegalNote } from "@/components/legal/CheckoutLegalNote";
 import { cop } from "@/lib/format";
 
 /**
@@ -11,8 +12,8 @@ import { cop } from "@/lib/format";
  * el proveedor de prueba se ofrece simular el resultado del banco; con uno real ese bloque no existe.
  */
 export function CheckoutForm({
-  slug, amountCop, sandbox, supportsSimulation,
-}: { slug: string; amountCop: number; sandbox: boolean; supportsSimulation: boolean }) {
+  slug, amountCop, merchantName, sandbox, supportsSimulation,
+}: { slug: string; amountCop: number; merchantName: string; sandbox: boolean; supportsSimulation: boolean }) {
   const [state, action, pending] = useActionState<CheckoutState, FormData>(subscribeAction.bind(null, slug), {});
   const fe = state.fieldErrors ?? {};
   return (
@@ -20,7 +21,7 @@ export function CheckoutForm({
       <AuthField label="Nombre completo" name="name" autoComplete="name" enterKeyHint="next" required defaultValue={state.values?.name} error={fe.name} />
       <AuthField label="Correo" name="email" type="email" autoComplete="email" inputMode="email" enterKeyHint="next"
         autoCapitalize="none" autoCorrect="off" spellCheck={false} required defaultValue={state.values?.email} error={fe.email}
-        hint="Aquí te enviaremos el recibo de cada cuota." />
+        hint="Aquí te enviaremos la confirmación de tu primer pago." />
       <AuthField label="Celular (opcional)" name="phone" type="tel" autoComplete="tel" inputMode="tel" enterKeyHint="done" defaultValue={state.values?.phone} error={fe.phone}
         placeholder="300 123 4567" />
 
@@ -47,6 +48,8 @@ export function CheckoutForm({
           )}
         </div>
       )}
+
+      <CheckoutLegalNote merchantName={merchantName} gateway="mock" />
 
       <div>
         <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl py-1.5 text-sm">

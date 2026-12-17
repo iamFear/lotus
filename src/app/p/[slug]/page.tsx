@@ -60,12 +60,12 @@ export default async function PublicCheckoutPage({ params }: Props) {
                 <h1 className="mb-4 text-lg font-extrabold">Suscríbete</h1>
                 {useCardForm ? (
                   publicKey ? (
-                    <CardCheckout slug={link.slug} amountCop={link.amountCop} publicKey={publicKey} sandbox={provider.sandbox} />
+                    <CardCheckout slug={link.slug} amountCop={link.amountCop} merchantName={link.merchantName} publicKey={publicKey} sandbox={provider.sandbox} />
                   ) : (
                     <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">Los pagos con tarjeta todavía no están habilitados en este entorno. Avísale a quien te envió el link.</p>
                   )
                 ) : (
-                  <CheckoutForm slug={link.slug} amountCop={link.amountCop} sandbox={provider.sandbox} supportsSimulation={provider.supportsSimulation} />
+                  <CheckoutForm slug={link.slug} amountCop={link.amountCop} merchantName={link.merchantName} sandbox={provider.sandbox} supportsSimulation={provider.supportsSimulation} />
                 )}
               </>
             ) : (
